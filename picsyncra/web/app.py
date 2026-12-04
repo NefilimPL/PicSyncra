@@ -2005,8 +2005,8 @@ def _remote_name_for_output(filename: str) -> str:
 
 
 def _transfer_slot(filename: object) -> str:
-    parts = os.path.basename(str(filename or "")).split("_")
-    return parts[1].strip()[:40] if len(parts) > 1 else ""
+    parsed = parse_slot_filename(filename)
+    return parsed.normalized_label[:40] if parsed else ""
 
 
 def _sync_result_to_ftp(
@@ -2435,7 +2435,9 @@ def _ftp_replacement_delete_candidates(
 
 def _delete_local_files(delete_requests: List[Dict[str, Any]], saved_paths: Set[str]) -> Dict[str, Any]:
     payload = {"deleted": 0, "skipped": 0, "errors": [], "slot_results": []}
-    normalized_saved_paths = {os.path.normcase(os.path.abspath(path)) for path in saved_paths}
+    roots = _file_token_roots()
+    # Both sides must resolve directory aliases such as Windows junctions.
+    protected_paths = {resolve_path_within_roots(path, roots) for path in saved_paths}
     for item in delete_requests:
         slot_started = time.perf_counter()
         slot = str(item.get("prefix") or "").strip()
@@ -2447,7 +2449,7 @@ def _delete_local_files(delete_requests: List[Dict[str, Any]], saved_paths: Set[
                 )
             continue
         try:
-            abs_path = os.fspath(resolve_path_within_roots(path, _file_token_roots()))
+            target = resolve_path_within_roots(path, roots)
         except PathSecurityError:
             payload["skipped"] += 1
             if slot:
@@ -2456,19 +2458,19 @@ def _delete_local_files(delete_requests: List[Dict[str, Any]], saved_paths: Set[
                 )
             continue
         status = "skipped"
-        if os.path.normcase(abs_path) in normalized_saved_paths:
+        if target in protected_paths:
             payload["skipped"] += 1
         else:
             try:
-                if os.path.isfile(abs_path):
-                    os.remove(abs_path)
+                if target.is_file():
+                    target.unlink()
                     payload["deleted"] += 1
                     status = "deleted"
                 else:
                     payload["skipped"] += 1
             except Exception as exc:
                 status = "error"
-                payload["errors"].append(f"{os.path.basename(abs_path)}: {exc}")
+                payload["errors"].append(f"{target.name}: {exc}")
         if slot:
             payload["slot_results"].append(
                 {

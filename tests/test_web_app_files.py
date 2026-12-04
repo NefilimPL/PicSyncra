@@ -560,16 +560,29 @@ def test_cancel_process_endpoint_cleans_waiting_job(tmp_path, monkeypatch) -> No
 
 
 @pytest.mark.skipif(Image is None, reason="Pillow unavailable")
-def test_queued_slot_shift_replaces_local_and_ftp_photos(tmp_path, monkeypatch):
+@pytest.mark.parametrize("linked_output", [False, True], ids=["direct", "linked-output"])
+def test_queued_slot_shift_replaces_local_and_ftp_photos(tmp_path, monkeypatch, linked_output):
     output = tmp_path / "output"
     product = web_app.WebProductForm("Maggiore", "komoda", "MA03", "bialy", ean="5901234567890")
     uploads = []
-    colors = {"21": (255, 0, 0), "22": (0, 255, 0), "23": (0, 0, 255)}
+    colors = {"21": (255, 0, 0), "22": (0, 255, 0), "23": (0, 0, 255), "24": (255, 255, 0)}
     for prefix, color in colors.items():
         path = tmp_path / f"{prefix}.png"
         Image.new("RGB", (4, 4), color).save(path)
         uploads.append(web_app.WebUploadedSlot(prefix, "DETAIL", str(path)))
     initial = web_app.process_web_uploads(base_output_dir=str(output), form=product, uploaded_slots=uploads)
+    if linked_output:
+        alias = tmp_path / "linked-output"
+        try:
+            if web_app.os.name == "nt":
+                from _winapi import CreateJunction
+
+                CreateJunction(str(output), str(alias))
+            else:
+                alias.symlink_to(output, target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"Cannot create a directory alias: {exc}")
+        output = alias
 
     def remote_name(prefix):
         return f"{product.ean}_{prefix}.png"
@@ -615,8 +628,12 @@ def test_queued_slot_shift_replaces_local_and_ftp_photos(tmp_path, monkeypatch):
         "delete_slot_21": "1",
         "delete_slot_22": "1",
         "delete_slot_23": "1",
+        "delete_slot_24": "1",
     }, temp_dir=str(staging))
     for item in initial.saved_files:
+        form.fields[f"delete_local_slot_{item.prefix}"] = web_app._file_token(item.path)
+        if item.prefix == "24":
+            continue
         target = str(int(item.prefix) + 1)
         form.fields[f"existing_slot_{target}"] = web_app._file_token(item.path)
     save_pending({
@@ -626,7 +643,12 @@ def test_queued_slot_shift_replaces_local_and_ftp_photos(tmp_path, monkeypatch):
 
     result = web_app._process_upload_snapshot(username="operator", cache_scope="scope", form=form)
 
+    assert result["local_delete"]["deleted"] == 1, result["local_delete"]
     assert result["ftp"]["uploaded"] == 3
+    ftp_slots = {item["slot"]: item for item in result["ftp"]["slot_results"]}
+    assert ftp_slots["21"]["delete_status"] == "deleted"
+    assert ftp_slots["22"]["upload_status"] == "uploaded"
+    assert ftp_slots["22"]["delete_status"] == "deleted"
     assert set(remote) == {remote_name(prefix) for prefix in ("22", "23", "24")}
     assert not Path(initial.saved_files[0].path).exists()
     for item in result["saved_files"]:

@@ -254,13 +254,8 @@ def sync_remote_files(
             result["error"] = OTHER_ERROR_MSG.format(error=exc)
             return result
 
-        files_local = [
-            filename
-            for filename in files_to_upload
-            if os.path.isfile(os.path.join(output_dir, filename))
-        ]
         slot_index_by_filename = slot_index_by_filename or {}
-        for filename in files_local:
+        for filename in files_to_upload:
             if filename in ftp_downloaded_final:
                 continue
             parts = filename.split("_")
@@ -272,6 +267,9 @@ def sync_remote_files(
             extension = os.path.splitext(filename)[1]
             remote_name = f"{ean}_{prefix}{extension}"
             path = os.path.join(output_dir, filename)
+            if not os.path.isfile(path):
+                result["error"] = f"Brak lokalnego pliku do wysłania na FTP: {filename}"
+                return result
             slot_idx = slot_index_by_filename.get(filename)
             if status_callback:
                 status_callback(slot_idx, "uploading")
