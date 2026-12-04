@@ -175,6 +175,9 @@ function isFreeSimilarSlot(prefix) {
 
 async function ensureSlotOcrCollection(prefix, item = null) {
   if (state.settings?.ocr_available === false) return "disabled";
+  if (state.ocrRuntime && (
+    !state.ocrRuntime.background_enabled || !state.ocrEnabledSlots.includes(String(prefix))
+  )) return "disabled";
   const token = slotFileToken(item) || slotAssignmentToken(prefix);
   if (!prefix || !token) return "";
   const payload = await requestJson("/api/ocr/slot-assignment", {
@@ -295,7 +298,7 @@ async function openSlotFile(prefix) {
 }
 
 function markSlotDeletion(prefix, photo) {
-  if (!photo) return;
+  if (!photo || photo.dirty || state.deletedSlots.has(prefix)) return;
   state.deletedSlots.set(prefix, {
     prefix,
     token: photo.token || "",
@@ -866,8 +869,11 @@ function isOcrSlotStateInProgress(value) {
 }
 
 function updateOcrSlotIndicator(card, selectedFile, loadedPhoto) {
-  const state = String(selectedFile?.ocr_state || loadedPhoto?.ocr_state || "");
-  const collecting = isOcrSlotStateInProgress(state);
+  const ocrState = String(selectedFile?.ocr_state || loadedPhoto?.ocr_state || "");
+  const collecting = isOcrSlotStateInProgress(ocrState) && (
+    !state.ocrRuntime ||
+    (state.ocrRuntime.background_enabled && state.ocrEnabledSlots.includes(card.dataset.slotPrefix))
+  );
   card.classList.toggle("ocr-collecting", collecting);
   let indicator = card.querySelector(".slot-ocr-state");
   if (!collecting) {
@@ -880,11 +886,11 @@ function updateOcrSlotIndicator(card, selectedFile, loadedPhoto) {
     card.querySelector(".slot-meta")?.appendChild(indicator);
   }
   const details = {
-    queued: ["OCR oczekuje na skanowanie", "Obraz oczekuje w kolejce OCR na rozpoczecie szybkiego odczytu."],
-    scanning: ["OCR skanuje obraz", "Szybkie wykrywanie wartosci liczbowych trwa w tle."],
+    queued: ["OCR oczekuje na skanowanie", "Obraz oczekuje w kolejce OCR."],
+    scanning: ["OCR skanuje obraz", "Wykrywanie wartosci liczbowych trwa w tle."],
     refining: ["OCR dopracowuje wycinki", "Dokladny model OCR analizuje wycinki wskazane przez szybki model."],
   };
-  const [text, title] = details[state] || details.scanning;
+  const [text, title] = details[ocrState] || details.scanning;
   indicator.textContent = text;
   indicator.title = title;
 }
@@ -1366,7 +1372,7 @@ function pimcoreSlotTokens() {
 
 function pimcoreOcrSlotTokens() {
   const allSlotTokens = pimcoreSlotTokens();
-  const configuredSlots = Array.isArray(state.settings?.ocr?.enabled_slots)
+  const configuredSlots = !state.ocrRuntime && Array.isArray(state.settings?.ocr?.enabled_slots)
     ? state.settings.ocr.enabled_slots
     : state.ocrEnabledSlots;
   if (!Array.isArray(configuredSlots)) return allSlotTokens;
@@ -1384,6 +1390,7 @@ function selectedSimilarSlotPrefixes(rows) {
 }
 
 async function refreshOcrSlotStates() {
+  if (state.ocrRuntime?.background_enabled === false) return;
   const pending = [];
   for (const [prefix, item] of state.files.entries()) {
     if (isOcrSlotStateInProgress(item?.ocr_state) && slotFileToken(item)) {
@@ -1401,6 +1408,7 @@ async function refreshOcrSlotStates() {
   }
   let changed = false;
   const completions = await Promise.all(pending.map(async ([prefix, item, token]) => {
+    if (state.ocrRuntime && !state.ocrEnabledSlots.includes(String(prefix))) return false;
     try {
       const scan = await requestJson(`/api/ocr/scan?token=${encodeURIComponent(token)}`);
       const nextState = String(scan?.state || "");

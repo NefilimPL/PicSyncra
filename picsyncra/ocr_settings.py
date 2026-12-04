@@ -11,6 +11,7 @@ OCR_SETTINGS_KEY = "ocr"
 DEFAULT_OCR_SETTINGS: dict[str, object] = {
     "enabled_slots": [],
     "background_enabled": False,
+    "background_queue_visible_to_admin": True,
     "background_queue_visible_to_users": False,
     "idle_seconds": 5,
     "max_cpu_percent": 35,
@@ -81,10 +82,14 @@ def normalize_ocr_settings(value: object) -> dict[str, object]:
     accurate_confidence_threshold = _bounded_int(
         raw.get("accurate_confidence_threshold"), 99, 0, 100
     )
-    profiles = normalize_ocr_profile_ids(raw.get("model_profiles")) or ["fast"]
+    raw_profiles = raw.get("model_profiles")
+    profiles = normalize_ocr_profile_ids(raw_profiles) or ([] if raw_profiles == [] else ["fast"])
     return {
         "enabled_slots": slots,
         "background_enabled": bool(raw.get("background_enabled", False)),
+        "background_queue_visible_to_admin": bool(
+            raw.get("background_queue_visible_to_admin", True)
+        ),
         "background_queue_visible_to_users": bool(
             raw.get("background_queue_visible_to_users", False)
         ),

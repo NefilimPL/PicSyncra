@@ -204,6 +204,21 @@ class DownloadRemoteSlotsTests(unittest.TestCase):
             {"01": f"{ean}_01.jpg", "03": f"{ean}_03.jpg"},
         )
 
+    def test_missing_replacement_blocks_remote_deletions(self) -> None:
+        fake_ftp = _SyncFTP()
+        with TemporaryDirectory() as temp_dir:
+            with patch.object(ftp_service.AB, "FTP", return_value=fake_ftp):
+                result = ftp_service.sync_remote_files(
+                    {"host": "x", "port": 21, "user": "u", "pass": "p"},
+                    temp_dir,
+                    ["5901234567890_02_DETAIL.jpg"],
+                    ["5901234567890_01.jpg"],
+                    set(),
+                )
+
+        self.assertIn("5901234567890_02_DETAIL.jpg", result["error"])
+        self.assertEqual(fake_ftp.deleted, [])
+
     def test_partial_upload_failure_invalidates_cached_listing(self) -> None:
         fake_ftp = _SyncFTP()
         fake_ftp.fail_upload_number = 2

@@ -267,11 +267,37 @@ def _create_ocr_execution_worker(ocr_settings: dict[str, object]) -> object | No
     return OcrWorkerProcess(cpu_percent=int(ocr_settings.get("max_cpu_percent") or 35))
 
 
-def _require_ocr_feature() -> None:
-    """Reject OCR-only routes in the lightweight web distribution."""
+def _configured_ocr() -> dict[str, object]:
+    return normalize_ocr_settings(config.CONFIG.get(OCR_SETTINGS_KEY, {}))
 
+
+def _ocr_queue_visible(ocr_settings: dict[str, object], user: dict[str, Any]) -> bool:
+    visibility_key = (
+        "background_queue_visible_to_admin"
+        if str(user.get("role") or "").lower() == "admin"
+        else "background_queue_visible_to_users"
+    )
+    return bool(ocr_settings["background_enabled"] and ocr_settings[visibility_key])
+
+
+def _ocr_runtime_payload(user: dict[str, Any]) -> dict[str, Any]:
+    ocr_settings = _configured_ocr()
+    enabled = bool(OCR_FEATURE_ENABLED and ocr_settings["model_profiles"])
+    return {
+        "enabled": enabled,
+        "enabled_slots": ocr_settings["enabled_slots"] if enabled else [],
+        "background_enabled": enabled and bool(ocr_settings["background_enabled"]),
+        "queue_visible": enabled and _ocr_queue_visible(ocr_settings, user),
+    }
+
+
+def _require_ocr_feature(*, allow_disabled: bool = False) -> dict[str, object]:
     if not OCR_FEATURE_ENABLED:
         raise HTTPException(status_code=404, detail="OCR nie jest dostepny w tym wydaniu.")
+    ocr_settings = _configured_ocr()
+    if not allow_disabled and not ocr_settings["model_profiles"]:
+        raise HTTPException(status_code=404, detail="OCR jest wyłączony w ustawieniach.")
+    return ocr_settings
 
 
 def _ocr_cpu_percent() -> float:
@@ -1506,6 +1532,9 @@ def _analyze_image_values_with_configured_profiles(
 ) -> ImageOcrDiagnostics:
     """Use the same selected OCR profiles for testing and slot collection."""
 
+    settings = _configured_ocr()
+    if not OCR_FEATURE_ENABLED or not settings["model_profiles"]:
+        return ImageOcrDiagnostics(False, {}, [], "OCR jest wyłączony w ustawieniach.")
     service = _OCR_EXECUTION_SERVICE
     if service is not None:
         payload: dict[str, object] = {
@@ -1552,7 +1581,6 @@ def _analyze_image_values_with_configured_profiles(
             regions=regions,
             timings_ms=timings_ms,
         )
-    settings = normalize_ocr_settings(config.CONFIG.get(OCR_SETTINGS_KEY, {}))
     selected_profiles = (
         list(profile_ids)
         if profile_ids is not None
@@ -1564,12 +1592,14 @@ def _analyze_image_values_with_configured_profiles(
 def _schedule_ocr_value_collection(slot: object, path: str) -> str:
     """Queue the fast OCR stage only for an admin-enabled image slot."""
 
-    if not OCR_FEATURE_ENABLED:
+    ocr_settings = _configured_ocr()
+    if not (
+        OCR_FEATURE_ENABLED
+        and ocr_settings["model_profiles"]
+        and ocr_settings["background_enabled"]
+    ):
         return "disabled"
-    enabled_slots = normalize_ocr_settings(
-        config.CONFIG.get(OCR_SETTINGS_KEY, {})
-    ).get("enabled_slots", [])
-    if str(slot or "").strip() not in enabled_slots:
+    if str(slot or "").strip() not in ocr_settings["enabled_slots"]:
         return "disabled"
     canonical_path = os.path.realpath(os.path.abspath(path))
     image_hash = ""
@@ -1975,8 +2005,8 @@ def _remote_name_for_output(filename: str) -> str:
 
 
 def _transfer_slot(filename: object) -> str:
-    parts = os.path.basename(str(filename or "")).split("_")
-    return parts[1].strip()[:40] if len(parts) > 1 else ""
+    parsed = parse_slot_filename(filename)
+    return parsed.normalized_label[:40] if parsed else ""
 
 
 def _sync_result_to_ftp(
@@ -2405,7 +2435,9 @@ def _ftp_replacement_delete_candidates(
 
 def _delete_local_files(delete_requests: List[Dict[str, Any]], saved_paths: Set[str]) -> Dict[str, Any]:
     payload = {"deleted": 0, "skipped": 0, "errors": [], "slot_results": []}
-    normalized_saved_paths = {os.path.normcase(os.path.abspath(path)) for path in saved_paths}
+    roots = _file_token_roots()
+    # Both sides must resolve directory aliases such as Windows junctions.
+    protected_paths = {resolve_path_within_roots(path, roots) for path in saved_paths}
     for item in delete_requests:
         slot_started = time.perf_counter()
         slot = str(item.get("prefix") or "").strip()
@@ -2417,7 +2449,7 @@ def _delete_local_files(delete_requests: List[Dict[str, Any]], saved_paths: Set[
                 )
             continue
         try:
-            abs_path = os.fspath(resolve_path_within_roots(path, _file_token_roots()))
+            target = resolve_path_within_roots(path, roots)
         except PathSecurityError:
             payload["skipped"] += 1
             if slot:
@@ -2426,19 +2458,19 @@ def _delete_local_files(delete_requests: List[Dict[str, Any]], saved_paths: Set[
                 )
             continue
         status = "skipped"
-        if os.path.normcase(abs_path) in normalized_saved_paths:
+        if target in protected_paths:
             payload["skipped"] += 1
         else:
             try:
-                if os.path.isfile(abs_path):
-                    os.remove(abs_path)
+                if target.is_file():
+                    target.unlink()
                     payload["deleted"] += 1
                     status = "deleted"
                 else:
                     payload["skipped"] += 1
             except Exception as exc:
                 status = "error"
-                payload["errors"].append(f"{os.path.basename(abs_path)}: {exc}")
+                payload["errors"].append(f"{target.name}: {exc}")
         if slot:
             payload["slot_results"].append(
                 {
@@ -2767,7 +2799,6 @@ def _append_pending_ftp_slots(
     product: WebProductForm,
     pending_ftp_slots: List[Dict[str, Any]],
     uploaded_slots: List[WebUploadedSlot],
-    delete_requests: List[Dict[str, Any]],
     cache_scope: str = "",
 ) -> List[str]:
     """Download FTP-only selected slots so they can be saved like uploaded files."""
@@ -2798,17 +2829,6 @@ def _append_pending_ftp_slots(
         )
         occupied_prefixes.add(prefix)
         appended.append(prefix)
-        if ftp_filename:
-            delete_requests.append(
-                {
-                    "prefix": prefix,
-                    "label": str(item.get("label") or prefix),
-                    "local_path": "",
-                    "ftp_filename": ftp_filename,
-                    "sql": False,
-                    "ftp_backfill": False,
-                }
-            )
     return appended
 
 
@@ -3437,7 +3457,6 @@ def _process_upload_snapshot(
             product=product,
             pending_ftp_slots=pending_ftp_slots,
             uploaded_slots=uploaded_slots,
-            delete_requests=delete_requests,
             cache_scope=cache_scope,
         )
         photo_lookup_entry = existing_entry or _entry_payload_from_product(product)
@@ -3458,6 +3477,14 @@ def _process_upload_snapshot(
             )
             if conflicts:
                 raise ValueError(_format_existing_photo_conflicts(conflicts))
+        existing_by_prefix = {
+            str(photo.get("prefix") or ""): photo for photo in existing_file_photos
+        }
+        for item in delete_requests:
+            photo = existing_by_prefix.get(item["prefix"], {})
+            # Local and FTP lookups can finish independently while the user moves slots.
+            item["local_path"] = item["local_path"] or str(photo.get("path") or "")
+            item["ftp_filename"] = item["ftp_filename"] or str(photo.get("ftp_filename") or "")
         migrated_prefixes = _append_existing_photo_migrations(
             existing_entry=existing_entry,
             product=product,
@@ -3516,6 +3543,19 @@ def _process_upload_snapshot(
             allow_empty=True,
             field_settings=field_settings,
         )
+        delete_prefixes = {item["prefix"] for item in delete_requests}
+        for saved in result.saved_files:
+            if saved.prefix not in explicit_slot_prefixes or saved.prefix in delete_prefixes:
+                continue
+            previous = existing_by_prefix.get(saved.prefix, {})
+            if previous.get("path"):
+                delete_requests.append({
+                    "prefix": saved.prefix,
+                    "label": saved.label,
+                    "local_path": previous["path"],
+                    "ftp_filename": "",
+                    "sql": False,
+                })
         timings.append(
             _timing_item(
                 "local_files",
@@ -5394,9 +5434,9 @@ def create_app() -> FastAPI:
     def _process_ocr_crop_job(job: dict[str, object]) -> None:
         """Process both persisted slot stages through the isolated OCR worker."""
 
-        ocr_settings = normalize_ocr_settings(
-            config.CONFIG.get(OCR_SETTINGS_KEY, {})
-        )
+        ocr_settings = _configured_ocr()
+        if not ocr_settings["background_enabled"] or not ocr_settings["enabled_slots"]:
+            raise RuntimeError("Kolejka OCR jest wyłączona w ustawieniach.")
         process_slot_ocr_queue_job(
             job,
             store=observability_store(),
@@ -5410,16 +5450,15 @@ def create_app() -> FastAPI:
 
     def _run_ocr_queue_once() -> str:
         execution = app.state.ocr_execution_service
-        if execution is not None:
-            execution.pump()
+        ocr_settings = _configured_ocr()
+        if execution is None or not ocr_settings["model_profiles"]:
+            return "disabled"
+        execution.pump()
         if installation_service is not None and installation_service.maintenance_gate.snapshot()['state'] != 'idle':
             return 'maintenance'
-        _purge_expired_ocr_crop_jobs()
-        ocr_settings = normalize_ocr_settings(
-            config.CONFIG.get(OCR_SETTINGS_KEY, {})
-        )
-        if not bool(ocr_settings.get("background_enabled")):
+        if not ocr_settings["background_enabled"] or not ocr_settings["enabled_slots"]:
             return "disabled"
+        _purge_expired_ocr_crop_jobs()
         scheduler = OcrQueueScheduler(
             settings=lambda: ocr_settings,
             has_active_requests=_ocr_has_active_requests,
@@ -5561,9 +5600,42 @@ def create_app() -> FastAPI:
                     )
                     app.state.ocr_last_activity = time.monotonic()
 
+    ocr_lifecycle_lock = threading.Lock()
+
+    def _sync_ocr_execution(*, stopping: bool = False) -> None:
+        global _OCR_EXECUTION_SERVICE
+        with ocr_lifecycle_lock:
+            ocr_settings = _configured_ocr()
+            worker = app.state.ocr_execution_worker
+            if stopping or not ocr_settings["model_profiles"]:
+                if worker is not None:
+                    execution = app.state.ocr_execution_service
+                    app.state.ocr_execution_worker = None
+                    app.state.ocr_execution_service = None
+                    _OCR_EXECUTION_SERVICE = None
+                    worker.stop(timeout=5)
+                    execution.pump()
+                return
+            if worker is not None:
+                return
+            worker = _create_ocr_execution_worker(ocr_settings)
+            if worker is None:
+                return
+            execution = OcrExecutionService(
+                worker=worker,
+                registry=OcrProgressRegistry(),
+                settings=_configured_ocr,
+                telemetry=_ocr_resource_telemetry,
+                on_worker_ready=getattr(_RESOURCE_MONITOR, "register_ocr_worker_pid", None),
+                maintenance_gate=installation_service.maintenance_gate if installation_service else None,
+            )
+            execution.start()
+            app.state.ocr_execution_worker = worker
+            app.state.ocr_execution_service = execution
+            _OCR_EXECUTION_SERVICE = execution
+
     @app.on_event("startup")
     def _startup() -> None:
-        global _OCR_EXECUTION_SERVICE
         if installation_service is not None:
             request_path = installed_context.state_root / 'module-maintenance-request.json'
             if request_path.exists():
@@ -5579,49 +5651,21 @@ def create_app() -> FastAPI:
         _ensure_active_client_registry()
         _RESOURCE_MONITOR.start()
         if OCR_FEATURE_ENABLED:
-            ocr_settings = normalize_ocr_settings(config.CONFIG.get(OCR_SETTINGS_KEY, {}))
-            ocr_worker = _create_ocr_execution_worker(ocr_settings)
-            if ocr_worker is not None:
-                if installation_service is None:
-                    _clear_ocr_crop_queue_on_startup()
-                execution_service = OcrExecutionService(
-                    worker=ocr_worker,
-                    registry=OcrProgressRegistry(),
-                    settings=lambda: normalize_ocr_settings(
-                        config.CONFIG.get(OCR_SETTINGS_KEY, {})
-                    ),
-                    telemetry=_ocr_resource_telemetry,
-                    on_worker_ready=(
-                        callback
-                        if callable(
-                            callback := getattr(
-                                _RESOURCE_MONITOR, "register_ocr_worker_pid", None
-                            )
-                        )
-                        else None
-                    ),
-                    maintenance_gate=(
-                        installation_service.maintenance_gate
-                        if installation_service is not None
-                        else None
-                    ),
-                )
-                execution_service.start()
-                app.state.ocr_execution_worker = ocr_worker
-                app.state.ocr_execution_service = execution_service
-                _OCR_EXECUTION_SERVICE = execution_service
-                app.state.ocr_queue_stop.clear()
-                worker = OcrQueueWorker(
-                    run_once=_run_ocr_queue_once,
-                    poll_seconds=0.5,
-                    stop_event=app.state.ocr_queue_stop,
-                )
-                app.state.ocr_queue_thread = threading.Thread(
-                    target=worker.run,
-                    name="picsyncra-ocr-queue",
-                    daemon=True,
-                )
-                app.state.ocr_queue_thread.start()
+            if installation_service is None and _configured_ocr()["model_profiles"]:
+                _clear_ocr_crop_queue_on_startup()
+            _sync_ocr_execution()
+            app.state.ocr_queue_stop.clear()
+            worker = OcrQueueWorker(
+                run_once=_run_ocr_queue_once,
+                poll_seconds=0.5,
+                stop_event=app.state.ocr_queue_stop,
+            )
+            app.state.ocr_queue_thread = threading.Thread(
+                target=worker.run,
+                name="picsyncra-ocr-queue",
+                daemon=True,
+            )
+            app.state.ocr_queue_thread.start()
         cleanup_web_ftp_cache(force=True)
         cleanup_web_upload_cache(force=True)
         _restore_pending_process_jobs()
@@ -5636,18 +5680,12 @@ def create_app() -> FastAPI:
 
     @app.on_event("shutdown")
     def _shutdown() -> None:
-        global _OCR_EXECUTION_SERVICE
         if app.state.installation_problem_observer is not None:
             app.state.installation_problem_observer.stop()
         if installation_service is not None:
             installation_service.stop_module_maintenance_watch()
         app.state.ocr_queue_stop.set()
-        worker = app.state.ocr_execution_worker
-        if worker is not None:
-            worker.stop(timeout=5)
-        app.state.ocr_execution_worker = None
-        app.state.ocr_execution_service = None
-        _OCR_EXECUTION_SERVICE = None
+        _sync_ocr_execution(stopping=True)
         queue_thread = app.state.ocr_queue_thread
         if queue_thread is not None and queue_thread is not threading.current_thread():
             queue_thread.join(timeout=2.0)
@@ -5663,12 +5701,17 @@ def create_app() -> FastAPI:
     def health() -> Dict[str, Any]:
         return _health_payload()
 
+    def runtime_status_for_user(user: dict[str, Any]) -> dict[str, Any]:
+        payload = runtime_status_service.snapshot(user)
+        payload["summary"]["ocr_runtime"] = _ocr_runtime_payload(user)
+        return payload
+
     runtime_router = build_runtime_router(
         RuntimeApiDependencies(
             current_user_payload=lambda request: _current_user_payload(request),
             require_user=lambda request: _require_user(request),
             require_admin=lambda request: _require_admin(request),
-            runtime_status=runtime_status_service.snapshot,
+            runtime_status=runtime_status_for_user,
             file_index_status=lambda: file_index_status(start=True),
             refresh_file_index=refresh_file_index,
             active_clients=_active_clients_snapshot,
@@ -5849,6 +5892,8 @@ def create_app() -> FastAPI:
         _require_user(request)
         runtime_info = _runtime_info()
         slots = slot_definitions_from_config(config.CONFIG)
+        user = _current_user_payload(request)
+        ocr_runtime = _ocr_runtime_payload(user)
         return {
             "base_dir": runtime_info["base_dir"],
             "processed_dir": settings.l,
@@ -5865,11 +5910,10 @@ def create_app() -> FastAPI:
             "slots": slots,
             "admin_user": _admin_username(),
             "auth_enabled": _auth_enabled(),
-            "current_user": _current_user_payload(request),
+            "current_user": user,
             "csrf_token": _csrf_token(request),
-            "ocr_enabled_slots": normalize_ocr_settings(
-                config.CONFIG.get(OCR_SETTINGS_KEY, {})
-            ).get("enabled_slots", []),
+            "ocr_enabled_slots": ocr_runtime["enabled_slots"],
+            "ocr_runtime": ocr_runtime,
             **load_web_data(),
             "pimcore": pimcore_runtime_capabilities(),
         }
@@ -6649,6 +6693,7 @@ def create_app() -> FastAPI:
         user = _require_admin(request)
         payload = settings_snapshot()
         payload["ocr_available"] = OCR_FEATURE_ENABLED
+        payload["ocr_runtime"] = _ocr_runtime_payload(user)
         payload["current_user"] = user
         return payload
 
@@ -6677,7 +6722,7 @@ def create_app() -> FastAPI:
     @app.get("/api/settings/ocr/status")
     def settings_ocr_status(request: Request) -> Dict[str, Any]:
         _require_admin(request)
-        _require_ocr_feature()
+        _require_ocr_feature(allow_disabled=True)
         return image_ocr_runtime_info()
 
     @app.post("/api/settings/ocr/analyze")
@@ -6871,12 +6916,7 @@ def create_app() -> FastAPI:
     @app.get("/api/ocr/slots")
     def ocr_slots(request: Request) -> Dict[str, Any]:
         _require_admin(request)
-        _require_ocr_feature()
-        enabled = set(
-            normalize_ocr_settings(config.CONFIG.get(OCR_SETTINGS_KEY, {})).get(
-                "enabled_slots", []
-            )
-        )
+        enabled = set(_require_ocr_feature()["enabled_slots"])
         return {
             "slots": [
                 {
@@ -6891,13 +6931,9 @@ def create_app() -> FastAPI:
 
     @app.get("/api/ocr/jobs")
     def ocr_jobs(request: Request) -> Dict[str, Any]:
-        _require_ocr_feature()
+        ocr_settings = _require_ocr_feature()
         user = _current_user_payload(request)
-        ocr_settings = normalize_ocr_settings(config.CONFIG.get(OCR_SETTINGS_KEY, {}))
-        if (
-            str(user.get("role") or "") != "admin"
-            and not bool(ocr_settings.get("background_queue_visible_to_users"))
-        ):
+        if not _ocr_queue_visible(ocr_settings, user):
             raise HTTPException(status_code=403, detail="Kolejka OCR nie jest widoczna dla tego konta.")
         _purge_expired_ocr_crop_jobs()
 
@@ -7045,6 +7081,8 @@ def create_app() -> FastAPI:
         previous_session_secret = _session_secret()
         try:
             snapshot = await run_in_threadpool(update_settings, payload)
+            if app.state.ocr_queue_thread is not None and OCR_SETTINGS_KEY in payload:
+                await run_in_threadpool(_sync_ocr_execution)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
@@ -7061,6 +7099,8 @@ def create_app() -> FastAPI:
             response.delete_cookie(SESSION_COOKIE)
             return response
         snapshot["current_user"] = _current_user_payload(request)
+        snapshot["ocr_available"] = OCR_FEATURE_ENABLED
+        snapshot["ocr_runtime"] = _ocr_runtime_payload(snapshot["current_user"])
         return JSONResponse(snapshot)
 
     @app.post("/api/settings/email/test")

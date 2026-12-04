@@ -58,6 +58,7 @@ const state = {
   pimcoreCreateIntegrations: { sql_profiles: [] },
   pimcoreCreateIntegrationContextId: "",
   ocrEnabledSlots: [],
+  ocrRuntime: null,
   pimcoreRuntimeEnabled: false,
   pimcoreExistingObject: null,
   pimcoreEditObjectId: 0,
@@ -982,6 +983,7 @@ function notifyActiveUsersPresenceLeave() {
 // @module-function slot-ui.js slotAssignmentToken
 
 function recordOcrActivity({ removedSlotToken = "", kind = "slot-change" } = {}) {
+  if (state.ocrRuntime?.background_enabled === false) return Promise.resolve();
   return requestJson("/api/ocr/activity", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -2537,7 +2539,7 @@ function appendOcrBoxesToOpenedImage(stage, image, values) {
 }
 
 async function openOcrAnnotatedImage(url, token, popup = null) {
-  if (!token) {
+  if (!token || state.ocrRuntime?.enabled === false) {
     showPlainImageInOcrWindow(popup, url);
     return;
   }
@@ -5308,6 +5310,7 @@ async function fetchRuntimeStatus() {
   const startedAt = performance.now();
   try {
     const payload = await requestJson("/api/runtime-status");
+    applyOcrRuntime(payload.summary?.ocr_runtime);
     updateRuntimeHealthSummary(payload, Math.max(0, performance.now() - startedAt));
     return payload;
   } catch (error) {
@@ -6795,6 +6798,7 @@ async function loadBootstrap(options = {}) {
   state.ocrEnabledSlots = Array.isArray(payload.ocr_enabled_slots)
     ? payload.ocr_enabled_slots.map(String)
     : state.ocrEnabledSlots;
+  applyOcrRuntime(payload.ocr_runtime);
   state.defaultSlotFit = Boolean(payload.auto_content_fit);
   state.processing = payload.processing || state.processing || {};
   state.security = payload.security || state.security || {};
@@ -7718,6 +7722,7 @@ function settingsSaveButton(form, buildPayload) {
         return;
       }
       state.currentUser = state.settings.current_user || state.currentUser;
+      applyOcrRuntime(state.settings.ocr_runtime);
       state.defaultSlotFit = Boolean(state.settings.auto_content_fit);
       state.ftpEnabled = state.settings.ftp?.enabled !== false;
       state.processing = state.settings.processing || state.processing || {};
@@ -9580,6 +9585,7 @@ function setPimcoreOcrChecking(field, checking) {
 }
 
 function schedulePimcoreOcrFieldValidation(form, schema, source, delayMs = 300) {
+  if (state.ocrRuntime?.enabled === false) return;
   const input = form?.elements?.[source];
   if (!input) return;
   const { timers, revisions } = pimcoreOcrValidationState(form);
@@ -9591,6 +9597,8 @@ function schedulePimcoreOcrFieldValidation(form, schema, source, delayMs = 300) 
     : null;
   clearPimcoreOcrMismatch(field);
   timers.set(source, window.setTimeout(async () => {
+    timers.delete(source);
+    if (state.ocrRuntime?.enabled === false) return;
     setPimcoreOcrChecking(field, true);
     try {
       await validatePimcoreOcrFields(form, schema, [source], (candidate) => (
@@ -9832,7 +9840,8 @@ function renderPimcoreOcrMismatch(form, mapping, input, result) {
 }
 
 async function validatePimcoreOcrFields(form, schema, targets = null, isCurrent = null) {
-  if (state.settings?.ocr_available === false) return;
+  if (state.settings?.ocr_available === false || state.ocrRuntime?.enabled === false) return;
+  const runtime = state.ocrRuntime;
   const selected = Array.isArray(targets) ? new Set(targets) : null;
   const slotTokens = Object.values(pimcoreOcrSlotTokens());
   if (!slotTokens.length) return;
@@ -9852,7 +9861,7 @@ async function validatePimcoreOcrFields(form, schema, targets = null, isCurrent 
         slot_tokens: slotTokens,
       }),
     });
-    if (typeof isCurrent === "function" && !isCurrent(mapping.source)) return;
+    if (runtime !== state.ocrRuntime || (typeof isCurrent === "function" && !isCurrent(mapping.source))) return;
     renderPimcoreOcrMismatch(form, mapping, input, result);
   }));
   updatePimcoreCreateSubmitState();
@@ -11356,7 +11365,44 @@ function renderPimcoreOcrCrop(image, url, bbox, label) {
   }, { once: true });
 }
 
+function applyOcrRuntime(runtime) {
+  if (!runtime) return;
+  const previous = state.ocrRuntime;
+  const slots = runtime.enabled_slots.map(String);
+  const slotsChanged = String(previous?.enabled_slots) !== String(slots);
+  if (previous?.enabled === runtime.enabled &&
+      previous?.background_enabled === runtime.background_enabled &&
+      previous?.queue_visible === runtime.queue_visible && !slotsChanged) {
+    return;
+  }
+  state.ocrRuntime = runtime;
+  state.ocrEnabledSlots = slots;
+  if (ocrBackgroundQueuePanel && !runtime.queue_visible) ocrBackgroundQueuePanel.hidden = true;
+  const showData = runtime.enabled && slots.length > 0;
+  for (const panel of [pimcoreCreateOcrPanel, pimcoreEditOcrPanel]) {
+    if (!panel) continue;
+    panel.hidden = !showData;
+    if (!showData) panel.dataset.requestId = String(Number(panel.dataset.requestId || 0) + 1);
+  }
+  if (pimcoreTemplateOcrValidation?.parentElement) {
+    pimcoreTemplateOcrValidation.parentElement.hidden = !runtime.enabled;
+  }
+  if (!showData || slotsChanged) {
+    document.querySelectorAll(".pimcore-runtime-ocr-mismatch, .pimcore-runtime-ocr-checking")
+      .forEach((item) => clearPimcoreOcrMismatch(item.closest(".pimcore-runtime-field")));
+    updatePimcoreCreateSubmitState();
+    updatePimcoreEditSubmitState();
+    if (showData) refreshOpenPimcoreOcrPanels().catch(() => {});
+  }
+  if (previous && (previous.background_enabled !== runtime.background_enabled || slotsChanged)) {
+    for (const prefix of new Set([...state.files.keys(), ...state.loadedPhotos.keys()])) {
+      updateSlotPreview(prefix);
+    }
+  }
+}
+
 async function renderPimcoreOcrPanel(panel) {
+  if (panel?.hidden) return;
   const content = panel?.querySelector(".pimcore-ocr-sidebar-content");
   if (!content) return;
   const requestId = String(Number(panel.dataset.requestId || 0) + 1);
@@ -11800,6 +11846,7 @@ async function loadSettings() {
     requestJson("/api/settings/time-zones"),
   ]);
   state.settings = settingsPayload;
+  applyOcrRuntime(settingsPayload.ocr_runtime);
   state.panelTimeZones = [...new Set(
     (Array.isArray(catalogPayload.time_zones) ? catalogPayload.time_zones : [])
       .map((value) => String(value || "").trim())
@@ -12342,6 +12389,7 @@ async function submitProductForm() {
         const token = transferablePhotoToken(photo, prefix);
         if (token) {
           data.set(`existing_slot_${prefix}`, token);
+          data.set(`existing_slot_name_${prefix}`, transferSource === "ftp" ? photo.ftp_filename || "" : photo.filename || "");
           data.set(`slot_fit_${prefix}`, isSlotFit(prefix) ? "1" : "0");
           changedPrefixes.add(prefix);
         } else if (transferSource === "ftp" && photo.ftp_filename) {

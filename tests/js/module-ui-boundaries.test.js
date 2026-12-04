@@ -28,6 +28,39 @@ test('slot assignment preserves the selected file and fit flag', () => {
   assert.equal(context.result.fit, true);
 });
 
+test('moving an already moved photo preserves the original deletion for each slot', () => {
+  const original = {
+    '21': {token: 'local-21', ftp_filename: 'remote-21.png'},
+    '22': {token: 'local-22', ftp_filename: 'remote-22.png'},
+    '23': {token: 'local-23', ftp_filename: 'remote-23.png'},
+  };
+  const state = {
+    files: new Map(), loadedPhotos: new Map(Object.entries(original)),
+    deletedSlots: new Map(), slotFits: new Map(), slotSources: new Map(),
+    userSelectedSlotSources: new Set(),
+  };
+  const context = {
+    state, formStatus: {}, isSlotFit: () => false, slotAssignmentToken: () => '',
+    selectedSlotSource: () => 'local', transferableSlotSource: () => 'local',
+    bumpSlotRevision() {}, recordOcrActivity() {}, revokeFilePreviewUrl() {},
+    dismissSimilarCandidate() {}, renderSlot() {}, ensureSlotOcrCollection: async () => {},
+  };
+  const source = ['markSlotDeletion', 'clearSlotAssignment', 'getSlotAssignment',
+    'setSlotAssignment', 'moveSlotContent'].map(body).join('\n');
+  vm.runInNewContext(`${source}
+    moveSlotContent('23', '24');
+    moveSlotContent('22', '23');
+    moveSlotContent('21', '22');
+    moveSlotContent('23', '24');
+  `, context);
+  assert.deepEqual([...state.loadedPhotos].map(([prefix, photo]) => [prefix, photo.token]).sort(), [
+    ['22', 'local-21'], ['23', 'local-23'], ['24', 'local-22'],
+  ]);
+  assert.deepEqual([...state.deletedSlots].map(([prefix, photo]) => [prefix, photo.token]).sort(), [
+    ['21', 'local-21'], ['22', 'local-22'], ['23', 'local-23'],
+  ]);
+});
+
 test('settings dispatch renders only the selected tab', () => {
   const calls = [];
   const context = {state: {settings: {windows_admin: false}, activeSettingsTab: 'ftp'},

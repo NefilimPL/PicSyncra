@@ -410,6 +410,29 @@ class WebWorkflowTests(unittest.TestCase):
             self.assertEqual(result.saved_files, [])
             self.assertTrue(Path(result.output_dir).is_dir())
 
+    def test_process_web_uploads_can_shift_existing_slots_in_slot_order(self) -> None:
+        workspace_tmp = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(dir=workspace_tmp) as temp_dir:
+            form = WebProductForm("Maggiore", "komoda", "MA03", "bialy", ean="5901234567890")
+            inputs = []
+            for prefix in ("21", "22", "23"):
+                source = Path(temp_dir, f"{prefix}.pdf")
+                source.write_bytes(prefix.encode())
+                inputs.append(WebUploadedSlot(prefix, "DETAIL", str(source)))
+            initial = process_web_uploads(base_output_dir=temp_dir, form=form, uploaded_slots=inputs)
+            moved = process_web_uploads(
+                base_output_dir=temp_dir,
+                form=form,
+                uploaded_slots=[
+                    WebUploadedSlot(str(int(item.prefix) + 1), item.label, item.path)
+                    for item in initial.saved_files
+                ],
+            )
+            self.assertEqual(
+                {item.prefix: Path(item.path).read_bytes() for item in moved.saved_files},
+                {"22": b"21", "23": b"22", "24": b"23"},
+            )
+
     def test_process_web_uploads_allows_existing_file_at_target_path(self) -> None:
         workspace_tmp = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory(dir=workspace_tmp) as temp_dir:
