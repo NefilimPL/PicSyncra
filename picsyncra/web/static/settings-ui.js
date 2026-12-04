@@ -1408,11 +1408,15 @@ function renderSettingsOcr() {
     Boolean(ocrSettings.background_enabled),
     "Kolejka dziala dopiero po okresie bez aktywnosci uzytkownika."
   );
+  const adminQueueVisibility = checkField(
+    "ocr_background_queue_visible_to_admin",
+    "Pokaz kolejke OCR administratorom",
+    ocrSettings.background_queue_visible_to_admin !== false
+  );
   const queueVisibility = checkField(
     "ocr_background_queue_visible_to_users",
     "Pokaz kolejke dopracowywania OCR uzytkownikom",
     Boolean(ocrSettings.background_queue_visible_to_users),
-    "Administrator widzi kolejke zawsze; zwykli uzytkownicy tylko po wlaczeniu tej opcji."
   );
   const profiles = document.createElement("div");
   profiles.className = "ocr-profile-options wide-field";
@@ -1420,7 +1424,7 @@ function renderSettingsOcr() {
   const profileTitle = document.createElement("strong");
   const profileHelp = document.createElement("span");
   profileTitle.textContent = "Mechanizm OCR";
-  profileHelp.textContent = "Wybierz szybszy, dokladniejszy albo oba lokalnie dostepne profile. Aplikacja niczego nie pobiera podczas pracy.";
+  profileHelp.textContent = "Aby całkowicie wyłączyć OCR, odznacz wszystkie modele i zapisz ustawienia.";
   profileHeading.className = "ocr-profile-options-heading";
   profileHeading.append(profileTitle, profileHelp);
   profiles.appendChild(profileHeading);
@@ -1492,6 +1496,7 @@ function renderSettingsOcr() {
   const collection = settingsFieldGroup(
     "Zbieranie wartosci OCR",
     background,
+    adminQueueVisibility,
     queueVisibility,
     idleSeconds,
     maxCpu,
@@ -1506,10 +1511,9 @@ function renderSettingsOcr() {
     slots
   );
   collection.classList.add("ocr-collection-settings");
-  form.append(
-    collection,
-    settingsFieldGroup("Tester OCR", status, engineInfo, file, actionRow(analyze, cancelAnalyze), results)
-  );
+  const tester = settingsFieldGroup("Tester OCR", status, engineInfo, file, actionRow(analyze, cancelAnalyze), results);
+  tester.hidden = selectedProfiles.size === 0;
+  form.append(collection, tester);
   analyze.addEventListener("click", async () => {
     const selected = fileInput.files?.[0];
     if (!selected) {
@@ -1594,6 +1598,7 @@ function renderSettingsOcr() {
       enabled_slots: [...form.querySelectorAll('[name="ocr_enabled_slot"]:checked')].map((input) => input.value),
       model_profiles: [...form.querySelectorAll('[name="ocr_model_profile"]:checked')].map((input) => input.value),
       background_enabled: data.has("ocr_background_enabled"),
+      background_queue_visible_to_admin: data.has("ocr_background_queue_visible_to_admin"),
       background_queue_visible_to_users: data.has("ocr_background_queue_visible_to_users"),
       idle_seconds: data.get("ocr_idle_seconds"),
       max_cpu_percent: data.get("ocr_max_cpu_percent"),
@@ -1617,8 +1622,7 @@ function renderSettingsOcr() {
         const model = modelStatuses.get(profile.id);
         if (!controls) continue;
         const available = model?.status === "ready";
-        controls.input.disabled = !available;
-        if (!available) controls.input.checked = false;
+        controls.input.disabled = !available && !controls.input.checked;
         controls.card.classList.toggle("unavailable", !available);
         controls.availability.textContent = available
           ? "Dostepny lokalnie"
@@ -1641,7 +1645,8 @@ function renderSettingsOcr() {
       link.rel = "noreferrer";
       link.textContent = "Oficjalny projekt OCR na GitHub";
       engineInfo.append(title, runtimeLine, modelList, link);
-      const modelReady = models.some((model) => model.status === "ready");
+      const modelReady = models.some((model) => model.status === "ready" && selectedProfiles.has(model.id));
+      analyze.disabled = !info.available || !modelReady;
       status.textContent = !info.available
         ? "Silnik OCR nie jest dostepny w tej instalacji."
         : modelReady

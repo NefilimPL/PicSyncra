@@ -115,6 +115,7 @@ def test_update_settings_persists_bounded_ocr_collection_limits(monkeypatch):
     assert result["ocr"] == {
         "enabled_slots": ["15", "16"],
         "background_enabled": True,
+        "background_queue_visible_to_admin": True,
         "background_queue_visible_to_users": False,
         "idle_seconds": 0,
         "max_cpu_percent": 75,
@@ -2254,13 +2255,37 @@ def test_ocr_approval_suppresses_a_cached_value_mismatch(tmp_path):
     assert validation.json()["mismatch"] is False
 
 
+def test_disabled_ocr_keeps_queue_hidden_and_blocks_slot_processing(monkeypatch):
+    settings = {
+        "enabled_slots": ["15"],
+        "background_enabled": True,
+        "background_queue_visible_to_users": True,
+        "model_profiles": [],
+    }
+    monkeypatch.setitem(web_app.config.CONFIG, "ocr", settings)
+    monkeypatch.setattr(web_app, "observability_store", lambda: pytest.fail("OCR accessed its store"))
+    monkeypatch.setattr(web_app, "_require_user", lambda _request: "admin")
+    monkeypatch.setattr(web_app, "_require_admin", lambda _request: "admin")
+    monkeypatch.setattr(web_app, "_current_user_payload", lambda _request: {"role": "admin"})
+    assert web_app._schedule_ocr_value_collection("15", "unused.png") == "disabled"
+    client = TestClient(web_app.app)
+    assert client.get("/api/ocr/jobs").status_code == 404
+    assert client.get("/api/ocr/scan", params={"token": "unused"}).status_code == 404
+    assert client.post("/api/settings/ocr/runs", json={"token": "unused"}).status_code == 404
+    settings.update(model_profiles=["fast"], background_enabled=False)
+    assert web_app._schedule_ocr_value_collection("15", "unused.png") == "disabled"
+    assert client.get("/api/ocr/jobs").status_code == 403
+    settings.update(background_enabled=True, background_queue_visible_to_admin=False)
+    assert client.get("/api/ocr/jobs").status_code == 403
+
+
 def test_selected_ocr_slot_queues_fast_image_without_direct_model_scan(tmp_path, monkeypatch):
     from PIL import Image
 
     image = tmp_path / "slot.png"
     Image.new("RGB", (80, 60), "white").save(image)
     store = SqliteStore(str(tmp_path / "ocr.sqlite"))
-    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"enabled_slots": ["15"]})
+    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"enabled_slots": ["15"], "background_enabled": True})
     monkeypatch.setattr(web_app, "observability_store", lambda: store)
     monkeypatch.setattr(web_app, "_ocr_crop_root", lambda: str(tmp_path / "ocr-crops"))
     monkeypatch.setattr(
@@ -2289,7 +2314,7 @@ def test_selected_ocr_slot_reports_completed_cached_scan_without_rescheduling(
     store = SqliteStore(str(tmp_path / "ocr.sqlite"))
     store.upsert_ocr_scan(image_content_hash(str(image)), [], "completed")
 
-    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"enabled_slots": ["15"]})
+    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"enabled_slots": ["15"], "background_enabled": True})
     monkeypatch.setattr(web_app, "observability_store", lambda: store)
     monkeypatch.setattr(
         web_app.threading,
@@ -2343,7 +2368,7 @@ def test_admin_can_read_ocr_slots_and_background_queue(tmp_path, monkeypatch):
         )
         (crop_root / f"pending-{index}.png").write_bytes(b"crop")
 
-    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"enabled_slots": ["15"]})
+    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"enabled_slots": ["15"], "background_enabled": True})
     monkeypatch.setitem(web_app.config.CONFIG, "slot_definitions", [
         {"prefix": "15", "label": "Front"}, {"prefix": "16", "label": "Bok"}
     ])
@@ -2398,7 +2423,7 @@ def test_ocr_background_queue_keeps_fast_image_before_accurate_crops(tmp_path, m
             "kind": "accurate",
         }
     )
-    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {})
+    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"background_enabled": True})
     monkeypatch.setattr(web_app, "_ocr_crop_root", lambda: str(crop_root))
     client = TestClient(web_app.app)
 
@@ -2419,7 +2444,7 @@ def test_ocr_background_queue_is_visible_to_users_only_when_enabled(tmp_path, mo
     store = SqliteStore(str(tmp_path / "ocr.sqlite"))
     store.enqueue_ocr_crop_job({"image_hash": "a" * 64, "bbox": [1, 2, 3, 4]})
     client = TestClient(web_app.app)
-    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"background_queue_visible_to_users": False})
+    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"background_enabled": True, "background_queue_visible_to_users": False})
     with (
         patch.object(web_app, "_current_user_payload", return_value={"username": "user", "role": "user"}),
         patch.object(web_app, "observability_store", return_value=store),
@@ -2427,7 +2452,7 @@ def test_ocr_background_queue_is_visible_to_users_only_when_enabled(tmp_path, mo
         hidden = client.get("/api/ocr/jobs")
     assert hidden.status_code == 403
 
-    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"background_queue_visible_to_users": True})
+    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"background_enabled": True, "background_queue_visible_to_users": True})
     with (
         patch.object(web_app, "_current_user_payload", return_value={"username": "user", "role": "user"}),
         patch.object(web_app, "observability_store", return_value=store),
@@ -2458,7 +2483,7 @@ def test_ocr_background_queue_purges_completed_crop_after_ten_seconds(tmp_path, 
             ("2000-01-01T00:00:00.000Z",),
         )
 
-    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {})
+    monkeypatch.setitem(web_app.config.CONFIG, "ocr", {"background_enabled": True})
     monkeypatch.setattr(web_app, "_ocr_crop_root", lambda: str(crop_root))
     client = TestClient(web_app.app)
     with (

@@ -7621,11 +7621,6 @@ class App(BU.Tk):
 
         def heavy_work():
             A3 = "rowcount"
-            X = "optimize"
-            W = "quality"
-            V = ".png"
-            O = ".jpeg"
-            F = ".jpg"
             result_data[Z] = 0
             result_data[b] = 0
             result_data[c] = 0
@@ -7638,6 +7633,7 @@ class App(BU.Tk):
             result_data[P] = B
             worker_state = state_snapshot.clone()
             worker_slots = copy.deepcopy(slot_state)
+            staged_output_dir = None
             try:
                 i_ = output_dir
                 A.makedirs(i_, exist_ok=J)
@@ -7751,9 +7747,6 @@ class App(BU.Tk):
                             if BH_:
                                 worker_state.pending_additions.pop(F_, I)
                                 worker_state.pending_deletions.pop(F_, I)
-                AJ_ = set(worker_state.pending_additions.keys())
-                AL_ = set(worker_state.pending_deletions.keys())
-                AM_ = AJ_ & AL_
                 backup_candidates = {
                     path for path in worker_state.pending_deletions.values() if path
                 }
@@ -7776,14 +7769,8 @@ class App(BU.Tk):
                     if not c_:
                         continue
                     S_ = A.path.join(i_, c_)
-                    try:
-                        same_source_target = A.path.samefile(src_path, S_)
-                    except E:
-                        same_source_target = A.path.normcase(
-                            A.path.normpath(src_path)
-                        ) == A.path.normcase(A.path.normpath(S_))
-                    if same_source_target:
-                        backup_candidates.add(src_path)
+                    if A.path.isfile(S_):
+                        backup_candidates.add(S_)
                 backed_up = []
                 for T in sorted(backup_candidates):
                     if T and A.path.isfile(T):
@@ -7809,6 +7796,8 @@ class App(BU.Tk):
                         "backup_files_done", files=AI.join(backed_up)
                     )
                 BE_ = {}
+                staged_output_dir = tempfile.TemporaryDirectory(prefix=".picsyncra-", dir=i_)
+                staged_outputs = []
                 for F_, src_path in list(worker_state.pending_additions.items()):
                     if not src_path:
                         worker_state.pending_additions.pop(F_, I)
@@ -7884,94 +7873,36 @@ class App(BU.Tk):
                     C._update_slot_activity(
                         F_, active=J, status=C._slot_status["processing"]
                     )
-                    BH_ = A.path.splitext(src_path)[1]
-                    temp_output_path = B
+                    is_image = A.path.splitext(src_path)[1].lower() in IMAGE_EXTENSION_FORMATS
+                    content_fit_enabled = bool(slot.get("content_fit", h))
                     try:
-                        if F_ in worker_state.pending_deletions:
-                            old_path = worker_state.pending_deletions.get(F_)
-                            if not old_path:
-                                worker_state.pending_deletions.pop(F_, I)
-                            else:
-                                try:
-                                    same_old_source = A.path.samefile(old_path, src_path)
-                                except E:
-                                    same_old_source = A.path.normcase(
-                                        A.path.normpath(old_path)
-                                    ) == A.path.normcase(A.path.normpath(src_path))
-                                try:
-                                    same_target = A.path.samefile(old_path, S_)
-                                except E:
-                                    same_target = A.path.normcase(
-                                        A.path.normpath(old_path)
-                                    ) == A.path.normcase(A.path.normpath(S_))
-                                if same_target:
-                                    worker_state.pending_deletions.pop(F_, I)
-                                    if not same_old_source:
-                                        try:
-                                            if A.path.exists(old_path):
-                                                A.remove(old_path)
-                                                log_info_loc(
-                                                    "deleted_file_before_add",
-                                                    file=A.path.basename(old_path),
-                                                )
-                                        except E as z:
-                                            log_error_loc(
-                                                "remove_old_file_failed",
-                                                file=A.path.basename(old_path),
-                                                error=z,
-                                            )
-                                elif A.path.exists(S_):
-                                    try:
-                                        A.remove(S_)
-                                    except E as z:
-                                        log_error_loc(
-                                            "remove_file_before_overwrite_failed",
-                                            file=A.path.basename(S_),
-                                            error=z,
-                                        )
-                        elif A.path.exists(S_) and not same_source_target:
-                            try:
-                                A.remove(S_)
-                            except E as z:
-                                log_error_loc(
-                                    "remove_file_before_overwrite_failed",
-                                    file=A.path.basename(S_),
-                                    error=z,
-                                )
-                        ext_lower = BH_.lower()
-                        is_image = ext_lower in IMAGE_EXTENSION_FORMATS
-                        content_fit_enabled = bool(slot.get("content_fit", h))
-                        if is_image:
-                            save_target = S_
-                            if same_source_target:
-                                save_target = f"{S_}.__gui_tmp__"
-                                temp_output_path = save_target
-                                if A.path.exists(save_target):
-                                    A.remove(save_target)
-                            process_image(
-                                src_path,
-                                save_target,
-                                ImagePipelineOptions(
-                                    target_format=target_fmt if convert_tif_enabled else B,
-                                    max_dimensions=(max_dim, max_dim)
-                                    if resize_enabled
-                                    else (1000000, 1000000),
-                                    content_fit=content_fit_enabled,
-                                    compress_enabled=compress_enabled,
-                                    compress_quality=compress_quality,
-                                    max_bytes=max_bytes
-                                    if limit_size_enabled and max_bytes > 0
-                                    else B,
-                                ),
+                        old_path = worker_state.pending_deletions.get(F_)
+                        if not same_source_target or is_image:
+                            staged_path = A.path.join(
+                                staged_output_dir.name, f"{F_}{A.path.splitext(S_)[1]}"
                             )
-                            if temp_output_path:
-                                A.replace(temp_output_path, S_)
-                                temp_output_path = B
-                            log_info_loc("image_added_modified", file=c_)
-                        else:
-                            if not same_source_target:
-                                Af.copy2(src_path, S_)
-                            log_info_loc("file_added_modified", file=c_)
+                            if is_image:
+                                process_image(
+                                    src_path,
+                                    staged_path,
+                                    ImagePipelineOptions(
+                                        target_format=target_fmt if convert_tif_enabled else B,
+                                        max_dimensions=(max_dim, max_dim)
+                                        if resize_enabled
+                                        else (1000000, 1000000),
+                                        content_fit=content_fit_enabled,
+                                        compress_enabled=compress_enabled,
+                                        compress_quality=compress_quality,
+                                        max_bytes=max_bytes
+                                        if limit_size_enabled and max_bytes > 0
+                                        else B,
+                                    ),
+                                )
+                            else:
+                                Af.copy2(src_path, staged_path)
+                            staged_outputs.append((staged_path, S_, c_, is_image))
+                        if not old_path or C._same_path(old_path, S_):
+                            worker_state.pending_deletions.pop(F_, I)
                         if remote_name_changed and actual_remote_name:
                             ftp_delete_candidates.add(actual_remote_name)
                         if sql_update_needed:
@@ -7983,8 +7914,10 @@ class App(BU.Tk):
                         ):
                             worker_state.pending_ftp_deletions.pop(F_, I)
                             ftp_delete_candidates.discard(expected_remote_name)
-                        if remote_sync_needed and c_ not in files_to_upload:
-                            files_to_upload.append(c_)
+                        if remote_sync_needed:
+                            worker_state.ftp_downloaded_final.discard(c_)
+                            if c_ not in files_to_upload:
+                                files_to_upload.append(c_)
                         worker_slots[F_][f] = S_
                     except E as y:
                         log_error_loc(
@@ -7992,14 +7925,12 @@ class App(BU.Tk):
                             file=A.path.basename(src_path),
                             error=y,
                         )
-                        if temp_output_path and A.path.exists(temp_output_path):
-                            try:
-                                A.remove(temp_output_path)
-                            except E:
-                                pass
                         result_data[K].add(F_)
-                        BE_[F_] = src_path
-                        continue
+                        raise
+                # A destination can still be the source of a later slot.
+                for staged_path, target_path, filename, is_image in staged_outputs:
+                    A.replace(staged_path, target_path)
+                    log_info_loc("image_added_modified" if is_image else "file_added_modified", file=filename)
                 if K_ and Q(K_) == 13 and K_.isdigit():
                     try:
                         file_list = A.listdir(i_)
@@ -8093,7 +8024,12 @@ class App(BU.Tk):
                 inter_set = add_set & del_set
                 worker_state.pending_additions = BE_
                 worker_state.pending_deletions = Am_
-                BM_ = sorted(ftp_delete_candidates)
+                uploaded_remote_names = {
+                    build_remote_slot_filename(K_, filename.split(a)[1], A.path.splitext(filename)[1])
+                    for filename in files_to_upload
+                    if a in filename and filename not in worker_state.ftp_downloaded_final
+                }
+                BM_ = sorted(ftp_delete_candidates - uploaded_remote_names)
                 result_data[n] = dict(BE_)
                 result_data[o] = dict(Am_)
                 result_data[p] = add_set
@@ -8373,6 +8309,11 @@ class App(BU.Tk):
                 result_data[K] = set(range(len(worker_slots)))
                 result_data[Y] = "Operacja przerwana z powodu błędu."
                 result_data[P] = G(exc)
+                worker_state = state_snapshot.clone()
+                worker_slots = copy.deepcopy(slot_state)
+            finally:
+                if staged_output_dir is not None:
+                    staged_output_dir.cleanup()
             worker_state.original_files = {
                 slot[Aa]: A.path.basename(slot[f])
                 for slot in worker_slots

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PicSyncra Web</title>
-    <link rel="stylesheet" href="/static/app.css?v=20261012-module-transfer1">
+    <link rel="stylesheet" href="/static/app.css?v=20261204-ocr-layout">
   </head>
   <body class="app-screen">
     <header class="topbar">
@@ -555,7 +555,7 @@
             <div id="pimcoreTemplateSqlControls" class="pimcore-template-sql-controls"></div>
             <div class="pimcore-template-translation">
               <label><input id="pimcoreTemplateTranslate" type="checkbox"> Przetlumacz gotowy wynik</label>
-              <label><input id="pimcoreTemplateOcrValidation" type="checkbox"> Porownuj wynik z OCR</label>
+              <label class="pimcore-template-ocr-validation" hidden><input id="pimcoreTemplateOcrValidation" type="checkbox"> Porownuj wynik z OCR</label>
               <label>
                 Jezyk docelowy
                 <input id="pimcoreTemplateLanguage" type="text" maxlength="16" placeholder="np. en, de, pl">
@@ -693,7 +693,7 @@
         </div>
         <div class="pimcore-runtime-layout">
           <form id="pimcoreCreateForm" class="pimcore-runtime-fields"></form>
-          <aside id="pimcoreCreateOcrPanel" class="pimcore-ocr-sidebar" aria-label="Dane z OCR">
+          <aside id="pimcoreCreateOcrPanel" class="pimcore-ocr-sidebar" hidden aria-label="Dane z OCR">
             <details open>
               <summary>Dane z OCR</summary>
               <div id="pimcoreCreateOcrContent" class="pimcore-ocr-sidebar-content">Brak danych OCR.</div>
@@ -719,7 +719,7 @@
         </div>
         <div class="pimcore-runtime-layout">
           <form id="pimcoreEditForm" class="pimcore-runtime-fields"></form>
-          <aside id="pimcoreEditOcrPanel" class="pimcore-ocr-sidebar" aria-label="Dane z OCR">
+          <aside id="pimcoreEditOcrPanel" class="pimcore-ocr-sidebar" hidden aria-label="Dane z OCR">
             <details open>
               <summary>Dane z OCR</summary>
               <div id="pimcoreEditOcrContent" class="pimcore-ocr-sidebar-content">Brak danych OCR.</div>
@@ -802,9 +802,9 @@
     <script src="/static/module-build-status.js?v=20260827-module-build-status1"></script>
     <script src="/static/installation-updates.js?v=20261005-module-updates1"></script>
     <script src="/static/module-updates-panel.js?v=20261012-module-authorization1"></script>
-    <script src="/static/slot-ui.js?v=20261005-modules1"></script>
-    <script src="/static/settings-ui.js?v=20261009-module-routing2"></script>
-    <script src="/static/ocr-tester-ui.js?v=20261005-modules1"></script>
-    <script src="/static/app.js?v=20261009-controller-retry2"></script>
+    <script src="/static/slot-ui.js?v=20261204-slot-ocr"></script>
+    <script src="/static/settings-ui.js?v=20261204-slot-ocr"></script>
+    <script src="/static/ocr-tester-ui.js?v=20261204-slot-ocr"></script>
+    <script src="/static/app.js?v=20261204-slot-ocr"></script>
   </body>
 </html>

@@ -22,9 +22,11 @@ import pytest
 
 from picsyncra import web_data
 from picsyncra import common
+from picsyncra.services import ftp_service
 from picsyncra.similar_product_files import SimilarFileCandidate
 from picsyncra.web import active_clients
 from picsyncra.web import app as web_app
+from picsyncra.web.process_pending import save_pending
 from picsyncra.web.process_queue import (
     OwnerQueueLimit,
     ProcessQueueFull,
@@ -555,6 +557,83 @@ def test_cancel_process_endpoint_cleans_waiting_job(tmp_path, monkeypatch) -> No
         replacement.release()
     finally:
         queue.shutdown()
+
+
+@pytest.mark.skipif(Image is None, reason="Pillow unavailable")
+def test_queued_slot_shift_replaces_local_and_ftp_photos(tmp_path, monkeypatch):
+    output = tmp_path / "output"
+    product = web_app.WebProductForm("Maggiore", "komoda", "MA03", "bialy", ean="5901234567890")
+    uploads = []
+    colors = {"21": (255, 0, 0), "22": (0, 255, 0), "23": (0, 0, 255)}
+    for prefix, color in colors.items():
+        path = tmp_path / f"{prefix}.png"
+        Image.new("RGB", (4, 4), color).save(path)
+        uploads.append(web_app.WebUploadedSlot(prefix, "DETAIL", str(path)))
+    initial = web_app.process_web_uploads(base_output_dir=str(output), form=product, uploaded_slots=uploads)
+
+    def remote_name(prefix):
+        return f"{product.ean}_{prefix}.png"
+
+    photos = [{
+        "prefix": item.prefix, "path": item.path, "filename": item.filename,
+        "local": True, "ftp": True, "ftp_filename": remote_name(item.prefix),
+    } for item in initial.saved_files]
+    remote = {photo["ftp_filename"]: Path(photo["path"]).read_bytes() for photo in photos}
+    old_remote = f"{product.ean}_22.jpg"
+    remote[old_remote] = remote.pop(remote_name("22"))
+    photos[1]["ftp_filename"] = old_remote
+
+    ftp = Mock()
+    ftp.storbinary.side_effect = lambda command, stream: remote.__setitem__(command.removeprefix("STOR "), stream.read())
+    ftp.delete.side_effect = remote.__delitem__
+    monkeypatch.setattr(ftp_service.AB, "FTP", lambda: ftp)
+    monkeypatch.setattr(web_app.settings, "l", str(output))
+    monkeypatch.setitem(web_app.config.CONFIG, web_app.ft, True)
+    monkeypatch.setitem(web_app.config.CONFIG, web_app.H, {"host": "test", "port": 21, "user": "", "pass": ""})
+    monkeypatch.setattr(web_app, "_active_product_field_settings", lambda: web_app.normalize_product_fields({}))
+    monkeypatch.setattr(web_app, "slot_definitions_from_config", lambda _config: [
+        {"prefix": str(prefix), "label": "DETAIL"} for prefix in range(21, 25)
+    ])
+    entry = web_app._entry_payload_from_product(product)
+    monkeypatch.setattr(web_app, "find_entry_by_identity", lambda **_: entry)
+    monkeypatch.setattr(web_app, "find_product_photos", lambda *_args, **_kwargs: photos)
+    monkeypatch.setattr(web_app, "_uploaded_scan_summary", lambda _slots: {})
+    monkeypatch.setattr(web_app, "invalidate_ftp_preview_cache", lambda *_args, **_kwargs: {})
+    monkeypatch.setattr(web_app, "_sync_result_to_sql", lambda *_args, **_kwargs: {})
+    monkeypatch.setattr(web_app, "save_web_entry", lambda record: record)
+    monkeypatch.setattr(web_app, "refresh_file_index", lambda: {})
+    monkeypatch.setattr(web_app, "record_history", Mock())
+    monkeypatch.setattr(web_app, "emit_event", Mock())
+    monkeypatch.setattr(web_app, "_write_web_event", Mock())
+
+    root = tmp_path / "jobs"
+    staging = root / "job-shift"
+    staging.mkdir(parents=True)
+    monkeypatch.setattr(web_app, "_PROCESS_JOB_ROOT", root)
+    form = web_app._ProcessFormSnapshot(fields={
+        **web_app._snapshot_entry_payload(vars(product)),
+        "delete_slot_21": "1",
+        "delete_slot_22": "1",
+        "delete_slot_23": "1",
+    }, temp_dir=str(staging))
+    for item in initial.saved_files:
+        target = str(int(item.prefix) + 1)
+        form.fields[f"existing_slot_{target}"] = web_app._file_token(item.path)
+    save_pending({
+        "id": "shift", "username": "operator", "cache_scope": "scope",
+        "created_at": "", "created_time": 0, "form": form,
+    }, root, resolve_token=web_app._path_from_file_token)
+
+    result = web_app._process_upload_snapshot(username="operator", cache_scope="scope", form=form)
+
+    assert result["ftp"]["uploaded"] == 3
+    assert set(remote) == {remote_name(prefix) for prefix in ("22", "23", "24")}
+    assert not Path(initial.saved_files[0].path).exists()
+    for item in result["saved_files"]:
+        prefix = item["prefix"]
+        expected = colors[str(int(prefix) - 1)]
+        with Image.open(item["path"]) as local, Image.open(io.BytesIO(remote[remote_name(prefix)])) as remote_photo:
+            assert local.getpixel((0, 0)) == remote_photo.getpixel((0, 0)) == expected
 
 
 def test_process_snapshot_stops_before_validation_when_cancelled() -> None:
@@ -2456,15 +2535,6 @@ class WebAppFileTests(unittest.TestCase):
                 color1="BIALY",
             )
             uploaded_slots = []
-            delete_requests = [
-                {
-                    "prefix": "03",
-                    "label": "DETAIL_pic",
-                    "local_path": "",
-                    "ftp_filename": "5901234567890_03.jpg",
-                    "sql": False,
-                }
-            ]
             pending_ftp_slots = [
                 {
                     "prefix": "03",
@@ -2480,7 +2550,6 @@ class WebAppFileTests(unittest.TestCase):
                     product=product,
                     pending_ftp_slots=pending_ftp_slots,
                     uploaded_slots=uploaded_slots,
-                    delete_requests=delete_requests,
                 )
 
             self.assertEqual(appended, ["03"])
@@ -2492,10 +2561,6 @@ class WebAppFileTests(unittest.TestCase):
             self.assertEqual(uploaded_slots[0].prefix, "03")
             self.assertEqual(uploaded_slots[0].source_path, str(cache_file))
             self.assertTrue(uploaded_slots[0].content_fit)
-            self.assertEqual(
-                [item["ftp_filename"] for item in delete_requests],
-                ["5901234567890_03.jpg", "5901234567890_02.jpg"],
-            )
 
     def test_ftp_only_existing_photos_backfill_unoccupied_slots(self) -> None:
         workspace_tmp = Path(__file__).resolve().parents[1]
