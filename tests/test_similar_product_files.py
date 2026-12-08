@@ -50,19 +50,19 @@ def test_other_color_candidate_stays_in_its_source_slot(tmp_path):
     assert [(item.source_prefix, item.target_prefix) for item in candidates] == [("01", "01")]
 
 
-def test_distinct_same_slot_files_overflow_and_duplicate_digest_is_skipped(tmp_path):
+def test_only_first_distinct_file_is_suggested_for_a_source_slot(tmp_path):
     _write_product_file(tmp_path, "BLACK", "01", b"black")
     _write_product_file(tmp_path, "OAK", "01", b"oak")
-    _write_product_file(tmp_path, "GREY", "01", b"black")
+    _write_product_file(tmp_path, "WHITE-BLACK", "02", b"detail")
 
     candidates = find_similar_file_candidates(
         str(tmp_path), white_product(), slot_defs(), enabled_slots()
     )
 
-    assert [(item.source_color_segment, item.target_prefix) for item in candidates] == [
-        ("BLACK", "01"),
-        ("OAK", "02"),
-    ]
+    assert [
+        (item.source_color_segment, item.source_prefix, item.target_prefix)
+        for item in candidates
+    ] == [("BLACK", "01", "01"), ("WHITE-BLACK", "02", "02")]
 
 
 def test_occupied_or_non_permitted_slots_are_not_used(tmp_path):
@@ -77,7 +77,23 @@ def test_occupied_or_non_permitted_slots_are_not_used(tmp_path):
         occupied_prefixes={"01", "02"},
     )
 
-    assert [item.target_prefix for item in candidates] == ["03"]
+    assert candidates == []
+
+
+def test_skipped_occupied_source_does_not_hide_a_valid_same_digest(tmp_path):
+    _write_product_file(tmp_path, "BLACK", "01", b"same")
+    _write_product_file(tmp_path, "OAK", "02", b"same")
+    _write_product_file(tmp_path, "OAK", "03", b"same")
+
+    candidates = find_similar_file_candidates(
+        str(tmp_path),
+        white_product(),
+        slot_defs(),
+        enabled_slots(),
+        occupied_prefixes={"01"},
+    )
+
+    assert [(item.source_prefix, item.target_prefix) for item in candidates] == [("02", "02")]
 
 
 def test_color_order_does_not_turn_the_same_multicolor_variant_into_a_candidate(tmp_path):
@@ -93,7 +109,7 @@ def test_color_order_does_not_turn_the_same_multicolor_variant_into_a_candidate(
 
 def test_base_identity_finds_candidates_before_colour_and_extra_are_chosen(tmp_path):
     _write_product_file(tmp_path, "BLACK", "01", b"black")
-    _write_product_file(tmp_path, "WHITE", "01", b"white")
+    _write_product_file(tmp_path, "WHITE", "02", b"white")
     product = {**white_product(), "color1": "", "extra": ""}
 
     candidates = find_similar_file_candidates(

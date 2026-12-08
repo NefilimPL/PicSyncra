@@ -53,7 +53,7 @@ Ustawienia są widoczne tylko dla użytkowników webowych z rolą `admin`.
 
 ## Pliki z podobnych produktów
 
-Administrator włącza wykrywanie w **Ustawienia -> Podobne produkty** i wybiera sloty, dla których panel ma proponować pliki. Wyszukiwanie obejmuje wyłącznie lokalne warianty koloru tego samego produktu. Znalezione kandydaty nie są zapisywane ani wysyłane automatycznie.
+Administrator włącza wykrywanie w **Ustawienia -> Podobne produkty** i wybiera sloty, dla których panel ma proponować pliki. Wyszukiwanie obejmuje wyłącznie lokalne warianty koloru tego samego produktu. Plik jest proponowany tylko w slocie o tym samym numerze co w wariancie źródłowym. Jeśli slot jest zajęty lub ma już propozycję, kolejny plik jest pomijany. Propozycje nie są zapisywane ani wysyłane automatycznie.
 
 Przy slocie znalezisko jest dostępne pod oznaczeniem **PODOBNE**, które przełącza podgląd na proponowany plik. Przycisk **Otwórz** otwiera aktualnie wybrane źródło podglądu. Dopiero **Wczytaj z podobnego** świadomie przyjmuje jeden plik do slotu; dopiero wtedy zostanie uwzględniony przy zwykłym zapisie lub przetwarzaniu produktu.
 
