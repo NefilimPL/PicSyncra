@@ -288,6 +288,7 @@ def _normalize_resource_monitor_settings(raw_settings):
 
     return {
         "show_status": bool(raw.get("show_status", defaults["show_status"])),
+        "alerts_enabled": raw.get("alerts_enabled", defaults["alerts_enabled"]) is not False,
         "cpu_percent_threshold": bounded_int("cpu_percent_threshold", 10, 90),
         "memory_percent_threshold": bounded_int("memory_percent_threshold", 1, 90),
         "io_mib_per_second_threshold": bounded_int("io_mib_per_second_threshold", 1, 256),

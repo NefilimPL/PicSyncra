@@ -106,7 +106,18 @@ class _ResourceAlertDetector:
         effective_thresholds: Mapping[str, object] | None = None,
     ) -> list[dict[str, object]]:
         triggers: list[dict[str, object]] = []
+        alerts_enabled = settings.get("alerts_enabled") is not False
         for metric, setting, scale in _METRICS:
+            effective_threshold = (
+                _number(effective_thresholds.get(metric))
+                if effective_thresholds is not None
+                else None
+            )
+            # A deliberately started real test may still verify its own metric.
+            if not alerts_enabled and effective_threshold is None:
+                self._high[metric] = self._normal[metric] = 0
+                self._latched.discard(metric)
+                continue
             value = _number(backend.get(metric))
             configured = _number(settings.get(setting))
             if value is None or configured is None:
@@ -114,11 +125,6 @@ class _ResourceAlertDetector:
                 self._normal[metric] = 0
                 continue
             configured_threshold = configured * scale
-            effective_threshold = (
-                _number(effective_thresholds.get(metric))
-                if effective_thresholds is not None
-                else None
-            )
             threshold = (
                 effective_threshold
                 if effective_threshold is not None

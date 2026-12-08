@@ -1278,6 +1278,12 @@ function renderSettingsResourceMonitor() {
     ),
     settingsFieldGroup(
       "Progi alarmow backendu",
+      checkField(
+        "alerts_enabled",
+        "Włącz automatyczne alarmy monitora",
+        monitor.alerts_enabled !== false,
+        "Wyłącza automatyczne alarmy CPU, RAM i dysku. Pomiary, zapisane progi i ręczne testy pozostają dostępne."
+      ),
       note,
       inputField(
         "cpu_percent_threshold",
@@ -1308,6 +1314,7 @@ function renderSettingsResourceMonitor() {
   settingsSaveButton(form, (data) => ({
     resource_monitor: {
       show_status: data.has("show_status"),
+      alerts_enabled: data.has("alerts_enabled"),
       cpu_percent_threshold: data.get("cpu_percent_threshold"),
       memory_percent_threshold: data.get("memory_percent_threshold"),
       io_mib_per_second_threshold: data.get("io_mib_per_second_threshold"),

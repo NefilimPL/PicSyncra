@@ -329,11 +329,17 @@ class ConfigTests(unittest.TestCase):
             settings,
             {
                 "show_status": True,
+                "alerts_enabled": True,
                 "cpu_percent_threshold": 10,
                 "memory_percent_threshold": 90,
                 "io_mib_per_second_threshold": 1,
             },
         )
+
+    def test_normalize_resource_monitor_settings_preserves_disabled_alerts(self) -> None:
+        settings = _normalize_resource_monitor_settings({"alerts_enabled": False})
+        self.assertIs(settings["alerts_enabled"], False)
+        self.assertIs(settings["show_status"], True)
 
     def test_normalize_security_settings_bounds_and_cleans_extensions(self) -> None:
         settings = _normalize_security_settings(

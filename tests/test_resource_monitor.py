@@ -130,6 +130,55 @@ def test_monitor_emits_one_alert_after_two_backend_cpu_breaches() -> None:
     assert json.loads(json.dumps(events[0][2])) == events[0][2]
 
 
+def test_mute_clears_active_and_pending_alarms_but_keeps_sampling() -> None:
+    settings = dict(SETTINGS)
+    events = []
+    monitor = _monitor(
+        _ReaderSequence(cpu=[40, 40, 40, 40, 40, 40], memory=[2, 30, 30, 30, 2, 2]),
+        events,
+        settings=settings,
+    )
+
+    monitor.sample_once()
+    active = monitor.sample_once()["detector"]
+    assert active["latched_metrics"] == ["cpu_percent"]
+    assert active["pending_metrics"] == ["memory_percent"]
+
+    settings["alerts_enabled"] = False
+    monitor.sample_once()
+    muted = monitor.sample_once()
+    assert muted["backend"]["cpu_percent"] == 40
+    assert muted["detector"]["latched_metrics"] == []
+    assert muted["detector"]["pending_metrics"] == []
+    assert muted["detector"]["last_trigger_at"] == active["last_trigger_at"]
+    assert len(events) == 1
+
+    settings["alerts_enabled"] = True
+    monitor.sample_once()
+    assert len(events) == 1
+    monitor.sample_once()
+    assert [event[2]["trigger"]["metric"] for event in events] == [
+        "cpu_percent", "cpu_percent",
+    ]
+
+
+def test_muted_monitor_only_allows_the_metric_requested_by_a_manual_test() -> None:
+    from picsyncra.resource_monitor import _ResourceAlertDetector
+
+    detector = _ResourceAlertDetector(confirming_samples=2)
+    settings = dict(SETTINGS, alerts_enabled=False)
+    backend = {"cpu_percent": 30, "memory_percent": 35, "disk_io_bytes_per_second": 10 * MIB}
+
+    assert detector.observe(backend, settings, "first") == []
+    assert detector.observe(backend, settings, "second") == []
+    thresholds = {"cpu_percent": 20}
+    assert detector.observe(backend, settings, "third", effective_thresholds=thresholds) == []
+    triggers = detector.observe(backend, settings, "fourth", effective_thresholds=thresholds)
+    assert [(trigger["metric"], trigger["test_mode"]) for trigger in triggers] == [
+        ("cpu_percent", "real"),
+    ]
+
+
 def test_monitor_preserves_explicit_unavailable_host_disk_metric() -> None:
     events: list[tuple[str, str, dict[str, object]]] = []
     monitor = _monitor(

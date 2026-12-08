@@ -298,6 +298,7 @@ DEFAULT_CONFIG.setdefault(
     RESOURCE_MONITOR_SETTINGS_KEY,
     {
         "show_status": True,
+        "alerts_enabled": True,
         "cpu_percent_threshold": 25,
         "memory_percent_threshold": 20,
         "io_mib_per_second_threshold": 8,
