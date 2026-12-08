@@ -1122,6 +1122,13 @@ class WebDataUserTests(unittest.TestCase):
 
     def test_update_settings_returns_normalized_resource_monitor_settings(self) -> None:
         cfg = json.loads(json.dumps(web_data.config.DEFAULT_CONFIG))
+        expected = {
+            "show_status": False,
+            "alerts_enabled": True,
+            "cpu_percent_threshold": 35,
+            "memory_percent_threshold": 25,
+            "io_mib_per_second_threshold": 8,
+        }
 
         with (
             patch.object(web_data.config, "CONFIG", cfg),
@@ -1140,15 +1147,14 @@ class WebDataUserTests(unittest.TestCase):
                 }
             )
 
-        self.assertEqual(
-            snapshot["resource_monitor"],
-            {
-                "show_status": False,
-                "cpu_percent_threshold": 35,
-                "memory_percent_threshold": 25,
-                "io_mib_per_second_threshold": 8,
-            },
-        )
+            self.assertEqual(snapshot["resource_monitor"], expected)
+
+            muted = web_data.update_settings(
+                {"resource_monitor": {"alerts_enabled": False}}
+            )
+            self.assertEqual(
+                muted["resource_monitor"], dict(expected, alerts_enabled=False)
+            )
 
     def test_security_settings_default_hide_active_web_users(self) -> None:
         normalized = web_data.config._normalize_security_settings({})
