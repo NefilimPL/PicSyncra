@@ -318,7 +318,7 @@ function renderOcrBackgroundQueue(payload = {}) {
       card.appendChild(image);
     }
     const details = document.createElement("div");
-    const modelLabel = job.kind === "fast" ? "Szybki model" : "Dokladny model OCR";
+    const modelLabel = job.kind === "fast" ? "Pelny obraz OCR" : "Wycinek OCR";
     const state = String(job.status || "pending");
     const stateLabel = state === "processing"
       ? "Skanowanie w tle"
@@ -342,8 +342,13 @@ async function refreshOcrBackgroundQueue() {
   if (!ocrBackgroundQueuePanel) {
     return;
   }
+  if (state.ocrRuntime?.queue_visible === false) {
+    ocrBackgroundQueuePanel.hidden = true;
+    return;
+  }
   try {
-    renderOcrBackgroundQueue(await requestJson("/api/ocr/jobs"));
+    const payload = await requestJson("/api/ocr/jobs");
+    if (state.ocrRuntime?.queue_visible !== false) renderOcrBackgroundQueue(payload);
   } catch (error) {
     if (error?.status === 403) {
       ocrBackgroundQueuePanel.hidden = true;

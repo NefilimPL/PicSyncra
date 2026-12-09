@@ -1391,6 +1391,12 @@ h2 {
   padding: 12px;
 }
 
+.settings-field-group[hidden],
+.pimcore-ocr-sidebar[hidden],
+.pimcore-template-ocr-validation[hidden] {
+  display: none;
+}
+
 .settings-field-group h2 {
   grid-column: 1 / -1;
   margin: 0;
@@ -4155,6 +4161,10 @@ button.slot-badge.on:hover {
   gap: 14px;
   max-height: min(68vh, 720px);
   overflow: auto;
+}
+
+.pimcore-runtime-layout:has(.pimcore-ocr-sidebar[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .pimcore-edit-panel .pimcore-runtime-fields {

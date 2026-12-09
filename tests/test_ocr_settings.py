@@ -8,6 +8,7 @@ def test_normalize_ocr_settings_bounds_idle_and_cpu_limits():
     ) == {
         "enabled_slots": [],
         "background_enabled": False,
+        "background_queue_visible_to_admin": True,
         "background_queue_visible_to_users": False,
         "idle_seconds": 0,
         "max_cpu_percent": 100,
@@ -39,6 +40,10 @@ def test_normalize_ocr_settings_keeps_known_profiles_in_requested_order():
     assert normalize_ocr_settings(
         {"model_profiles": ["accurate", "fast", "unknown", "accurate"]}
     )["model_profiles"] == ["accurate", "fast"]
+
+
+def test_normalize_ocr_settings_preserves_an_explicitly_empty_model_selection():
+    assert normalize_ocr_settings({"model_profiles": []})["model_profiles"] == []
 
 
 def test_normalize_ocr_settings_bounds_accurate_confidence_threshold():

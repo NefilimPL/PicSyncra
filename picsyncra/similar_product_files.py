@@ -231,13 +231,15 @@ def find_similar_file_candidates(
                     continue
                 source_files.append((source_color, filename, source_prefix, source_path))
 
-    occupied = {normalize_slot_prefix(prefix) for prefix in occupied_prefixes}
-    assigned = set(occupied)
+    assigned = {normalize_slot_prefix(prefix) for prefix in occupied_prefixes}
     seen_digests: set[str] = set()
     candidates: list[SimilarFileCandidate] = []
     for source_color, filename, source_prefix, source_path in sorted(
         source_files, key=lambda item: (item[0].casefold(), item[1].casefold())
     ):
+        # A candidate belongs to its source slot; never spill into another one.
+        if source_prefix in assigned:
+            continue
         try:
             digest_data = _DIGEST_CACHE.get(source_path)
         except OSError:
@@ -248,11 +250,7 @@ def find_similar_file_candidates(
         if sha256 in seen_digests:
             continue
         seen_digests.add(sha256)
-        available = [prefix for prefix in selected_prefixes if prefix not in assigned]
-        if not available:
-            break
-        target_prefix = source_prefix if source_prefix in available else available[0]
-        assigned.add(target_prefix)
+        assigned.add(source_prefix)
         relative_path = os.path.relpath(source_path, root).replace("\\", "/")
         candidate_id = hashlib.sha256(
             f"{relative_path}\x00{sha256}".encode("utf-8")
@@ -261,7 +259,7 @@ def find_similar_file_candidates(
             SimilarFileCandidate(
                 candidate_id=candidate_id,
                 source_prefix=source_prefix,
-                target_prefix=target_prefix,
+                target_prefix=source_prefix,
                 source_path=source_path,
                 filename=filename,
                 source_color_segment=source_color,

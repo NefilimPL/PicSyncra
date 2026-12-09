@@ -80,20 +80,23 @@ def process_slot_ocr_queue_job(
     if not source_path:
         raise ValueError("Brak obrazu zrodlowego zadania OCR.")
 
+    profiles = set(settings.get("model_profiles", ["fast"]))
+    if not profiles:
+        raise RuntimeError("OCR jest wyłączony w ustawieniach.")
     if kind == "fast":
         existing = store.get_ocr_scan(image_hash)
         current_values = list(existing.get("values") or []) if isinstance(existing, dict) else []
         store.upsert_ocr_scan(image_hash, current_values, "scanning")
-    diagnostics = analyze(source_path, [kind])
-    if not diagnostics.available:
+    profile = "accurate" if kind == "fast" and "fast" not in profiles else kind
+    diagnostics = analyze(source_path, [profile]) if profile in profiles else None
+    if diagnostics is not None and not diagnostics.available:
         raise RuntimeError(diagnostics.message or "Lokalny OCR nie zakonczyl skanowania.")
 
     if kind == "fast":
         values = _numeric_values(diagnostics)
         store.complete_ocr_crop_job(job_id, values)
-        profiles = {str(profile).strip().lower() for profile in settings.get("model_profiles", [])}
         crop_ids: list[str] = []
-        if "accurate" in profiles:
+        if profile == "fast" and "accurate" in profiles:
             crop_ids = list(
                 enqueue_crops(
                     source_path,
@@ -108,7 +111,10 @@ def process_slot_ocr_queue_job(
         store.upsert_ocr_scan(image_hash, values, state)
         return OcrSlotQueueResult(state=state, created_crop_ids=crop_ids)
 
-    values = _numeric_values(diagnostics, crop_bbox=list(job.get("bbox") or []))
+    values = (
+        _numeric_values(diagnostics, crop_bbox=list(job.get("bbox") or []))
+        if diagnostics is not None else []
+    )
     store.complete_ocr_crop_job(job_id, values)
     existing = store.get_ocr_scan(image_hash)
     combined = list(existing.get("values") or []) if isinstance(existing, dict) else []

@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, replace
 import os
 import shutil
+import tempfile
 import time
 from typing import Sequence
 
@@ -437,78 +438,86 @@ def process_web_uploads(
 
     saved_files: list[WebProcessedFile] = []
     skipped_slots: list[str] = []
-    for upload in uploaded_slots:
-        source_path = _clean(upload.source_path)
-        if not source_path or not os.path.isfile(source_path):
-            skipped_slots.append(upload.prefix)
-            continue
-        ext = os.path.splitext(upload.original_filename or source_path)[1]
-        if not ext:
-            ext = os.path.splitext(source_path)[1]
-        if not ext:
-            skipped_slots.append(upload.prefix)
-            continue
-        if not is_supported_upload_extension(ext):
-            source_name = os.path.basename(upload.original_filename or source_path)
-            raise ValueError(
-                f"Nieobslugiwany format pliku w slocie {upload.prefix}: {source_name}. "
-                "Dozwolone sa pliki graficzne oraz PDF."
+    # Finish reading every source before replacing any existing slot file.
+    with tempfile.TemporaryDirectory(prefix=".picsyncra-", dir=output_dir) as staging_dir:
+        staged_outputs: list[tuple[str, str]] = []
+        for upload in uploaded_slots:
+            source_path = _clean(upload.source_path)
+            if not source_path or not os.path.isfile(source_path):
+                skipped_slots.append(upload.prefix)
+                continue
+            ext = os.path.splitext(upload.original_filename or source_path)[1]
+            if not ext:
+                ext = os.path.splitext(source_path)[1]
+            if not ext:
+                skipped_slots.append(upload.prefix)
+                continue
+            if not is_supported_upload_extension(ext):
+                source_name = os.path.basename(upload.original_filename or source_path)
+                raise ValueError(
+                    f"Nieobslugiwany format pliku w slocie {upload.prefix}: {source_name}. "
+                    "Dozwolone sa pliki graficzne oraz PDF."
+                )
+            ext = _output_extension(ext, options)
+            filename = build_slot_filename(
+                payload["ean"],
+                upload.prefix,
+                _slot_filename_segment(upload.label, upload.filename_label),
+                payload["name"],
+                payload["type_name"],
+                payload["model"],
+                payload["colors"],
+                payload["extra"],
+                ext.lower(),
             )
-        ext = _output_extension(ext, options)
-        filename = build_slot_filename(
-            payload["ean"],
-            upload.prefix,
-            _slot_filename_segment(upload.label, upload.filename_label),
-            payload["name"],
-            payload["type_name"],
-            payload["model"],
-            payload["colors"],
-            payload["extra"],
-            ext.lower(),
-        )
-        target_path = os.path.join(output_dir, filename)
-        content_fit = (
-            bool(upload.content_fit)
-            if upload.content_fit is not None
-            else bool(options.auto_content_fit)
-        )
-        try:
-            same_target = os.path.samefile(source_path, target_path)
-        except OSError:
-            same_target = os.path.normcase(os.path.abspath(source_path)) == os.path.normcase(
-                os.path.abspath(target_path)
+            target_path = os.path.join(output_dir, filename)
+            content_fit = (
+                bool(upload.content_fit)
+                if upload.content_fit is not None
+                else bool(options.auto_content_fit)
             )
-        try:
-            source_size_bytes = os.path.getsize(source_path)
-        except OSError:
-            source_size_bytes = 0
-        slot_started = time.perf_counter()
-        operation = "same_target"
-        if not same_target:
-            operation = _save_processed_file(
-                source_path,
-                target_path,
-                options,
-                content_fit=content_fit,
-                already_processed=bool(upload.preprocessed),
+            try:
+                same_target = os.path.samefile(source_path, target_path)
+            except OSError:
+                same_target = os.path.normcase(os.path.abspath(source_path)) == os.path.normcase(
+                    os.path.abspath(target_path)
+                )
+            try:
+                source_size_bytes = os.path.getsize(source_path)
+            except OSError:
+                source_size_bytes = 0
+            slot_started = time.perf_counter()
+            operation = "same_target"
+            saved_path = target_path
+            if not same_target:
+                saved_path = os.path.join(staging_dir, f"{len(staged_outputs)}{ext}")
+                operation = _save_processed_file(
+                    source_path,
+                    saved_path,
+                    options,
+                    content_fit=content_fit,
+                    already_processed=bool(upload.preprocessed),
+                )
+                staged_outputs.append((saved_path, target_path))
+            elapsed_ms = int(round((time.perf_counter() - slot_started) * 1000))
+            saved_files.append(
+                WebProcessedFile(
+                    prefix=upload.prefix,
+                    label=upload.label,
+                    filename_label=upload.filename_label or _slot_category(upload.label),
+                    source_name=os.path.basename(upload.original_filename or source_path),
+                    filename=filename,
+                    path=target_path,
+                    size_bytes=os.path.getsize(saved_path),
+                    source_size_bytes=source_size_bytes,
+                    elapsed_ms=elapsed_ms,
+                    operation=operation,
+                    preprocessed=bool(upload.preprocessed),
+                    content_fit=content_fit,
+                )
             )
-        elapsed_ms = int(round((time.perf_counter() - slot_started) * 1000))
-        saved_files.append(
-            WebProcessedFile(
-                prefix=upload.prefix,
-                label=upload.label,
-                filename_label=upload.filename_label or _slot_category(upload.label),
-                source_name=os.path.basename(upload.original_filename or source_path),
-                filename=filename,
-                path=target_path,
-                size_bytes=os.path.getsize(target_path),
-                source_size_bytes=source_size_bytes,
-                elapsed_ms=elapsed_ms,
-                operation=operation,
-                preprocessed=bool(upload.preprocessed),
-                content_fit=content_fit,
-            )
-        )
+        for staged_path, target_path in staged_outputs:
+            os.replace(staged_path, target_path)
 
     if not saved_files and not allow_empty:
         raise ValueError("Nie zapisano zadnego pliku.")
