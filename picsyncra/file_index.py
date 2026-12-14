@@ -33,7 +33,12 @@ def _now_iso() -> str:
 
 
 def _canonical_path(value: object) -> str:
-    return os.path.realpath(os.path.abspath(str(value or "")))
+    path = os.path.abspath(str(value or ""))
+    try:
+        return os.path.realpath(path)
+    except OSError:
+        # Windows can refuse to resolve an unavailable SMB share even in non-strict mode.
+        return path
 
 
 def _generated_at_epoch(value: object) -> float | None:

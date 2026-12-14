@@ -28,6 +28,7 @@ else:
 
 from picsyncra import web_data
 from picsyncra import observability
+from picsyncra.file_index import LocalFileIndex
 from picsyncra.web import app as web_app
 
 
@@ -130,6 +131,44 @@ class WebSmokeCiTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         web_app._RATE_LIMITS.clear()
+
+    def test_bootstrap_uses_cached_index_when_windows_blocks_smb_guest_access(self) -> None:
+        data_dir = Path(self._web_data_directory.name).resolve()
+        root = data_dir / "photos"
+        (root / "MAGGIORE").mkdir(parents=True)
+        index = LocalFileIndex(str(root), str(data_dir / "file_index.json"))
+        self.assertTrue(index.refresh_sync())
+        realpath = os.path.realpath
+
+        def blocked_share(path, *args, **kwargs):
+            if os.fspath(path) == str(root):
+                error = OSError("Unauthenticated SMB guest access is blocked")
+                error.winerror = 1272
+                raise error
+            return realpath(path, *args, **kwargs)
+
+        client = TestClient(web_app.app, raise_server_exceptions=False)
+        with (
+            patch.object(web_app.settings, "AC", str(data_dir)),
+            patch.object(web_app.settings, "l", str(root)),
+            patch.object(web_app.settings, "LISTS_WORKBOOK_PATH", str(data_dir / "lists.xlsx")),
+            patch.object(
+                web_app.storage_settings,
+                "resolve_sqlite_path",
+                return_value=str(data_dir / "observability.sqlite"),
+            ),
+            patch.dict(web_app.config.CONFIG, {web_data.LOCAL_FILE_INDEX_KEY: True}),
+            patch.object(web_data, "_FILE_INDEX", None),
+            patch.object(web_data, "_FILE_INDEX_KEY", None),
+            patch.object(web_data, "_FILE_INDEX_REFRESH_STARTED", False),
+            patch.object(os.path, "realpath", side_effect=blocked_share),
+        ):
+            response = client.get("/api/bootstrap")
+
+        self.assertEqual(response.status_code, 200, response.text)
+        status = response.json()["file_index"]
+        self.assertEqual(status["state"], "cached")
+        self.assertEqual(status["name_count"], 1)
 
     def test_default_admin_can_log_in_with_isolated_test_storage(self) -> None:
         """Authentication smoke tests must not depend on a developer's data path."""
