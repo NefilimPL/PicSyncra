@@ -156,8 +156,9 @@ function selectedSlotSource(prefix, photo) {
 
 function similarCandidateForSlot(prefix) {
   if (state.dismissedSimilarSlots.has(prefix)) return null;
+  const hasAcceptedCandidate = state.files.has(prefix) && state.slotSources.get(prefix) === "similar";
   if (
-    state.slotSources.get(prefix) !== "similar" &&
+    !hasAcceptedCandidate &&
     (state.files.has(prefix) || (state.loadedPhotos.has(prefix) && !state.deletedSlots.has(prefix)))
   ) {
     return null;

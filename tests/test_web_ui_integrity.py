@@ -890,8 +890,8 @@ const startSimilarFileLookup = (options) => {{ if (options?.immediate) scans += 
         self.assertIn("state.similarCandidates.delete(prefix);", dismiss_body)
         self.assertIn('state.slotSources.delete(prefix);', dismiss_body)
 
-    def test_similar_lookup_requires_acceptance_before_its_token_is_serialized(self) -> None:
-        """Catches lookup candidates being submitted without explicit acceptance."""
+    def test_similar_lookup_submits_only_an_accepted_candidate_in_its_source_slot(self) -> None:
+        """A legacy target slot cannot redirect the preview or submitted token."""
 
         source = read_frontend_source(APP_JS)
         helpers = source[
@@ -899,8 +899,14 @@ const startSimilarFileLookup = (options) => {{ if (options?.immediate) scans += 
                 "function slotUploadProgress"
             )
         ]
+        candidate_helpers = source[
+            source.index("function similarCandidateForSlot") : source.index("function isFreeSimilarSlot")
+        ]
+        lookup_helpers = source[
+            source.index("function similarOccupiedSlotPrefixes") : source.index("function setSimilarFileLookupState")
+        ]
         accept_start = source.index("function acceptSimilarCandidate")
-        accept = source[accept_start : source.index("function pendingSimilarCandidatePrefixes", accept_start)]
+        accept = source[accept_start : source.index("function similarDecisionSlotLabel", accept_start)]
         submit_start = source.index("function handleProductSubmitError")
         handler_start = source.index('productForm.addEventListener("submit"')
         submit_support = source[submit_start:handler_start]
@@ -922,7 +928,7 @@ class FormData {{
   entries() {{ return this.values.entries(); }}
 }}
 const state = {{
-  slots: [{{ prefix: "01" }}],
+  slots: [{{ prefix: "01" }}, {{ prefix: "02" }}],
   files: new Map(),
   similarCandidates: new Map(),
   dismissedSimilarSlots: new Set(),
@@ -946,7 +952,7 @@ const resetCurrentDraft = () => {{}};
 const showError = (error) => {{ throw error; }};
 const markSlotDeletion = () => {{}};
 const renderSlot = () => {{}};
-const pendingSimilarCandidatePrefixes = () => state.files.has("01") ? [] : ["01"];
+const renderSlots = () => {{}};
 const openSimilarDecisionModal = () => {{}};
 const ensureSlotOcrCollection = () => Promise.resolve();
 const formStatus = {{ textContent: "" }};
@@ -955,31 +961,50 @@ async function requestJson(_url, options) {{
   return {{ job: {{}} }};
 }}
 {helpers}
+{candidate_helpers}
+{lookup_helpers}
 {accept}
 {submit_support}
 {submit_handler}
 (async () => {{
-  state.similarCandidates.set("01", {{
+  const candidate = {{
     id: "candidate-1",
+    source_prefix: "01",
+    target_prefix: "02",
     filename: "5901234567890_01.pdf",
     size_bytes: 12,
     is_pdf: true,
     token: "signed-similar-token",
     url: "/api/file?token=signed-similar-token",
     thumb_url: "/api/thumbnail?token=signed-similar-token",
-  }});
+  }};
+  state.loadedPhotos.set("01", {{ token: "existing-photo" }});
+  applySimilarCandidates([candidate]);
+  const candidatesWhileOccupied = Array.from(state.similarCandidates.keys());
+  state.loadedPhotos.delete("01");
+  applySimilarCandidates([candidate]);
+  const pendingSlots = pendingSimilarCandidatePrefixes();
+  state.slotSources.set("01", "similar");
+  state.loadedPhotos.set("01", {{ token: "photo-loaded-after-lookup" }});
+  acceptSimilarCandidate("01");
+  state.loadedPhotos.delete("01");
+  state.slotSources.delete("01");
+  acceptSimilarCandidate("02");
   await submitHandler({{ preventDefault() {{}} }});
   const requestsBeforeAcceptance = submittedForms.length;
   const filesBeforeAcceptance = state.files.size;
   acceptSimilarCandidate("01");
   await submitHandler({{ preventDefault() {{}} }});
-  const accepted = submittedForms.at(-1);
+  const accepted = submittedForms.at(-1) || {{}};
   console.log(JSON.stringify({{
+    candidatesWhileOccupied,
+    pendingSlots,
     filesBeforeAcceptance,
     requestsBeforeAcceptance,
     acceptedToken: accepted.existing_slot_01 || null,
     acceptedName: accepted.existing_slot_name_01 || null,
     browserSlot: accepted.slot_01 || null,
+    wrongSlot: accepted.existing_slot_02 || null,
   }}));
 }})();
 """
@@ -992,11 +1017,14 @@ async function requestJson(_url, options) {{
         )
         result = json.loads(completed.stdout)
 
+        self.assertEqual(result["candidatesWhileOccupied"], [])
+        self.assertEqual(result["pendingSlots"], ["01"])
         self.assertEqual(result["filesBeforeAcceptance"], 0)
         self.assertEqual(result["requestsBeforeAcceptance"], 0)
         self.assertEqual(result["acceptedToken"], "signed-similar-token")
         self.assertEqual(result["acceptedName"], "5901234567890_01.pdf")
         self.assertIsNone(result["browserSlot"])
+        self.assertIsNone(result["wrongSlot"])
 
     def test_similar_lookup_reserves_occupied_slots_and_reports_current_errors(self) -> None:
         """Catches a lookup that overwrites occupied slots or hides its current error."""
@@ -1155,9 +1183,9 @@ function requestJson(_url, options) {{
   const oldLookup = lookupSimilarFiles();
   fields = {{ ...fields, name: "New Product", color1: "BLACK" }};
   const newLookup = lookupSimilarFiles();
-  requests[1].resolve({{ candidates: [{{ target_prefix: "02", id: "new" }}] }});
+  requests[1].resolve({{ candidates: [{{ source_prefix: "02", target_prefix: "02", id: "new" }}] }});
   await newLookup;
-  requests[0].resolve({{ candidates: [{{ target_prefix: "01", id: "old" }}] }});
+  requests[0].resolve({{ candidates: [{{ source_prefix: "01", target_prefix: "01", id: "old" }}] }});
   await oldLookup;
   console.log(JSON.stringify({{
     aborted: requests[0].options.signal?.aborted === true,
@@ -1542,18 +1570,24 @@ const formStatus = {{ textContent: "" }};
 {helpers}
 {accept}
 {decision_helpers}
-state.similarCandidates.set("01", {{ id: "one", filename: "one.jpg", thumb_url: "/thumb/one", source_color: "Czarny" }});
-state.similarCandidates.set("02", {{ id: "two", filename: "two.pdf", url: "/file/two", is_pdf: true, source_color: "Biały" }});
+state.similarCandidates.set("01", {{ id: "one", source_prefix: "01", filename: "one.jpg", thumb_url: "/thumb/one", source_color: "Czarny" }});
+state.similarCandidates.set("02", {{ id: "two", source_prefix: "02", filename: "two.pdf", url: "/file/two", is_pdf: true, source_color: "Biały" }});
 renderSimilarDecisionModal();
+state.similarCandidates.set("01", {{ ...state.similarCandidates.get("01"), id: "refreshed", filename: "refreshed.jpg" }});
 similarDecisionList.children[0].children.at(-1).children[0].listeners.click({{ preventDefault() {{}} }});
-similarDecisionList.children[1].children.at(-1).children[1].listeners.click({{ preventDefault() {{}} }});
+const acceptedFromStalePreview = state.files.has("01");
+const refreshedRow = similarDecisionList.children.find((row) => row.dataset.slotPrefix === "01");
+refreshedRow.children.at(-1).children[0].listeners.click({{ preventDefault() {{}} }});
+const rejectedRow = similarDecisionList.children.find((row) => row.dataset.slotPrefix === "02");
+rejectedRow.children.at(-1).children[1].listeners.click({{ preventDefault() {{}} }});
 console.log(JSON.stringify({{
+  acceptedFromStalePreview,
   accepted: state.files.get("01")?.similar_candidate_id || null,
   rejected: state.dismissedSimilarSlots.has("02"),
   pending: pendingSimilarCandidatePrefixes(),
   continueDisabled: similarDecisionContinueButton.disabled,
-  acceptedState: similarDecisionList.children[0].children.at(-1).children[0].textContent,
-  rejectedState: similarDecisionList.children[1].children.at(-1).children[0].textContent,
+  acceptedState: similarDecisionList.children.find((row) => row.dataset.slotPrefix === "01").children.at(-1).children[0].textContent,
+  rejectedState: similarDecisionList.children.find((row) => row.dataset.slotPrefix === "02").children.at(-1).children[0].textContent,
 }}));
 """
         completed = subprocess.run(
@@ -1564,7 +1598,8 @@ console.log(JSON.stringify({{
             encoding="utf-8",
         )
         result = json.loads(completed.stdout)
-        self.assertEqual(result["accepted"], "one")
+        self.assertFalse(result["acceptedFromStalePreview"])
+        self.assertEqual(result["accepted"], "refreshed")
         self.assertTrue(result["rejected"])
         self.assertEqual(result["pending"], [])
         self.assertFalse(result["continueDisabled"])

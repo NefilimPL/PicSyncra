@@ -2087,8 +2087,8 @@ function dismissSimilarCandidate(prefix) {
 // @module-function slot-ui.js ensureSlotOcrCollection
 
 function acceptSimilarCandidate(prefix) {
-  const candidate = state.similarCandidates.get(prefix);
-  if (!candidate || state.dismissedSimilarSlots.has(prefix)) return;
+  const candidate = similarCandidateForSlot(prefix);
+  if (!candidate || candidate.source_prefix !== prefix || state.files.has(prefix)) return false;
   markSlotDeletion(prefix, state.loadedPhotos.get(prefix));
   state.files.set(prefix, {
     file: null,
@@ -2108,6 +2108,7 @@ function acceptSimilarCandidate(prefix) {
   ensureSlotOcrCollection(prefix, state.files.get(prefix)).catch((error) => {
     formStatus.textContent = `Nie zlecono OCR dla slotu ${prefix}: ${error.message}`;
   });
+  return true;
 }
 
 function pendingSimilarCandidatePrefixes() {
@@ -2181,8 +2182,11 @@ function renderSimilarDecisionModal() {
       acceptButton.textContent = "Zachowaj";
       acceptButton.title = "Zachowaj plik z podobnego produktu";
       acceptButton.addEventListener("click", () => {
-        acceptSimilarCandidate(prefix);
-        result.decision = "accepted";
+        if (similarCandidateForSlot(prefix)?.id === candidate.id && acceptSimilarCandidate(prefix)) {
+          result.decision = "accepted";
+        } else {
+          state.similarDecisionResults.delete(prefix);
+        }
         renderSimilarDecisionModal();
       });
       rejectButton.type = "button";
@@ -6529,18 +6533,20 @@ function hasSimilarBaseIdentity(fields = formPayload()) {
 }
 
 function applySimilarCandidates(candidates) {
-  const acceptedCandidates = new Map(
-    Array.from(state.similarCandidates.entries()).filter(
-      ([prefix]) => state.slotSources.get(prefix) === "similar" && state.files.has(prefix)
-    )
-  );
-  state.similarCandidates.clear();
-  for (const [prefix, candidate] of acceptedCandidates) {
-    state.similarCandidates.set(prefix, candidate);
+  const occupiedPrefixes = new Set(similarOccupiedSlotPrefixes());
+  for (const prefix of state.similarCandidates.keys()) {
+    if (state.slotSources.get(prefix) !== "similar" || !state.files.has(prefix)) {
+      state.similarCandidates.delete(prefix);
+    }
   }
   for (const candidate of candidates) {
-    const prefix = String(candidate.target_prefix || "").trim();
-    if (prefix && !acceptedCandidates.has(prefix) && !state.dismissedSimilarSlots.has(prefix)) {
+    const prefix = candidate.source_prefix;
+    if (
+      prefix &&
+      !occupiedPrefixes.has(prefix) &&
+      !state.dismissedSimilarSlots.has(prefix) &&
+      !state.similarCandidates.has(prefix)
+    ) {
       state.similarCandidates.set(prefix, candidate);
     }
   }
