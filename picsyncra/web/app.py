@@ -37,6 +37,7 @@ from starlette.requests import ClientDisconnect
 
 from .. import brand, common, config, data_store, encryption, settings, sqlite_backup, storage_settings
 from ..bootstrap import initialize_application_runtime
+from ..similar_product_files import normalize_similar_file_settings
 from ..common import (
     AUTO_CONTENT_FIT_KEY,
     COLOR_FIELD_LABELS_KEY,
@@ -5908,6 +5909,9 @@ def create_app() -> FastAPI:
             ),
             "runtime_warning": runtime_info.get("warning"),
             "slots": slots,
+            "similar_file_detection": normalize_similar_file_settings(
+                config.CONFIG.get(common.SIMILAR_FILE_DETECTION_KEY), slots
+            ),
             "admin_user": _admin_username(),
             "auth_enabled": _auth_enabled(),
             "current_user": user,
