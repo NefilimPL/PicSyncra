@@ -6515,6 +6515,8 @@ function scheduleBackgroundFtpLookup(delay = 900) {
 
 function similarFileIdentityKey(fields = formPayload(), occupiedPrefixes = similarOccupiedSlotPrefixes()) {
   const formIdentity = [
+    fields.product_id,
+    fields.ean,
     fields.name,
     fields.type_name,
     fields.model,

@@ -6,6 +6,7 @@ import csv
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import lru_cache
 import base64
 import ctypes
 import hashlib
@@ -3599,7 +3600,7 @@ def _similar_lookup_key(
     return (
         *(
             _normalized_similar_lookup_text(normalized_payload.get(name))
-            for name in ("name", "type_name", "model", "color1", "color2", "color3", "extra")
+            for name in ("product_id", "ean", "name", "type_name", "model", "color1", "color2", "color3", "extra")
         ),
         *sorted(normalize_slot_prefix(prefix) for prefix in prefixes),
     )
@@ -3662,6 +3663,24 @@ def find_web_similar_file_candidates(
             return cached_result
         event.wait()
 
+    current_id = _norm(normalized_payload.get("product_id"))
+
+    @lru_cache(maxsize=None)
+    def directory_for_ean(ean: str) -> str | None:
+        entry = find_entry_by_identity(ean=ean)
+        if not entry or (current_id and _norm(entry.get("product_id")) == current_id):
+            return None
+        source = effective_product_values(entry, field_settings)
+        directory = build_product_directory(
+            settings.l,
+            source["name"],
+            source["type_name"],
+            source["model"],
+            [source.get(key) for key in ("color1", "color2", "color3")],
+            source.get("extra"),
+        )
+        return os.path.realpath(directory)
+
     try:
         result = tuple(
             find_similar_file_candidates(
@@ -3671,6 +3690,7 @@ def find_web_similar_file_candidates(
                 detection,
                 file_index=_get_file_index(start=False),
                 occupied_prefixes=occupied_prefixes,
+                directory_for_ean=directory_for_ean,
             )
         )
     except Exception:

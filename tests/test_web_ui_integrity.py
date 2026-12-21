@@ -1187,6 +1187,9 @@ function requestJson(_url, options) {{
 {lookup_helpers}
 (async () => {{
   const oldLookup = lookupSimilarFiles();
+  const originalKey = similarFileIdentityKey();
+  fields = {{ ...fields, ean: "1234567891234" }};
+  if (originalKey === similarFileIdentityKey()) throw new Error("EAN missing from lookup key");
   fields = {{ ...fields, name: "New Product", color1: "BLACK" }};
   const newLookup = lookupSimilarFiles();
   requests[1].resolve({{ candidates: [{{ source_prefix: "02", target_prefix: "02", id: "new" }}] }});
