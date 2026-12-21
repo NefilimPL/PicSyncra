@@ -3635,7 +3635,13 @@ def find_web_similar_file_candidates(
     occupied_prefixes = product_payload.get("occupied_prefixes", ())
     if not isinstance(occupied_prefixes, (list, tuple, set)):
         occupied_prefixes = ()
-    key = _similar_lookup_key(normalized_payload, occupied_prefixes)
+    slot_defs = normalize_slot_definitions(config.CONFIG.get(SLOT_DEFS_KEY))[0]
+    detection = normalize_similar_file_settings(config.CONFIG.get(SIMILAR_FILE_DETECTION_KEY), slot_defs)
+    key = (
+        *_similar_lookup_key(normalized_payload, occupied_prefixes),
+        f"enabled={detection['enabled']}",
+        *sorted(detection["slot_prefixes"]),
+    )
 
     while True:
         cached_result: list[SimilarFileCandidate] | None = None
@@ -3661,8 +3667,8 @@ def find_web_similar_file_candidates(
             find_similar_file_candidates(
                 settings.l,
                 normalized_payload,
-                normalize_slot_definitions(config.CONFIG.get(SLOT_DEFS_KEY))[0],
-                config.CONFIG.get(SIMILAR_FILE_DETECTION_KEY),
+                slot_defs,
+                detection,
                 file_index=_get_file_index(start=False),
                 occupied_prefixes=occupied_prefixes,
             )

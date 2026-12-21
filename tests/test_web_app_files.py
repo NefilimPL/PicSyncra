@@ -127,6 +127,26 @@ def test_similar_file_lookup_reserves_currently_occupied_slots() -> None:
     assert captured["occupied_prefixes"] == ["01", "02"]
 
 
+def test_web_similar_lookup_respects_slot_changes_immediately(monkeypatch, tmp_path):
+    cfg = json.loads(json.dumps(common.DEFAULT_CONFIG))
+    detection = {"enabled": True, "slot_prefixes": ["02", "07"]}
+    cfg[common.SIMILAR_FILE_DETECTION_KEY] = detection
+    monkeypatch.setattr(web_data.config, "CONFIG", cfg)
+    monkeypatch.setattr(web_data.settings, "l", str(tmp_path))
+    monkeypatch.setattr(web_data, "_get_file_index", lambda **kwargs: None)
+    monkeypatch.setattr(web_data, "_SIMILAR_LOOKUP_CACHE", {})
+    folder = tmp_path / "MAGGIORE" / "KOMODA" / "M1" / "BLACK" / "NO-LED"
+    folder.mkdir(parents=True)
+    for prefix in ("01", "02", "07"):
+        (folder / f"5901234567890_{prefix}_MAIN.jpg").write_bytes(prefix.encode())
+
+    payload = {**_similar_product_payload(), "occupied_prefixes": ["01"]}
+    found = web_data.find_web_similar_file_candidates(payload)
+    assert {item.source_prefix for item in found} == {"02", "07"}
+    detection["slot_prefixes"] = ["01"]
+    assert web_data.find_web_similar_file_candidates(payload) == []
+
+
 def test_web_similar_lookup_coalesces_identical_requests(monkeypatch) -> None:
     """Catches repeated identical form lookups rediscovering the same files."""
 

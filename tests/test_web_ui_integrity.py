@@ -979,7 +979,11 @@ async function requestJson(_url, options) {{
     thumb_url: "/api/thumbnail?token=signed-similar-token",
   }};
   state.loadedPhotos.set("01", {{ token: "existing-photo" }});
-  applySimilarCandidates([candidate]);
+  state.settings = {{ similar_file_detection: {{ enabled: true, slot_prefixes: ["01"] }} }};
+  applySimilarCandidates([candidate, ...["02", "07"].map(prefix => ({{
+    ...candidate, id: prefix, source_prefix: prefix, target_prefix: prefix,
+    filename: "5901234567890_" + prefix + ".pdf",
+  }}))]);
   const candidatesWhileOccupied = Array.from(state.similarCandidates.keys());
   state.loadedPhotos.delete("01");
   applySimilarCandidates([candidate]);
@@ -1141,6 +1145,7 @@ async function requestJson(_url, options) {{
         """An aborted predecessor resolving late cannot render over the current lookup."""
 
         source = read_frontend_source(APP_JS)
+        detection = source[source.index("function similarDetectionEnabledForSlot") : source.index("function isFreeSimilarSlot")]
         lookup_helpers = source[
             source.index("function similarFileIdentityKey") : source.index(
                 "function scheduleSimilarFileLookup", source.index("function similarFileIdentityKey")
@@ -1151,6 +1156,7 @@ async function requestJson(_url, options) {{
             self.skipTest("Node.js is required for the stale similar-file lookup contract test")
         script = f"""
 const requests = [];
+{detection}
 let fields = {{
   name: "Old Product", type_name: "Sideboard", model: "100",
   color1: "WHITE", color2: "", color3: "", extra: "NO-LED",

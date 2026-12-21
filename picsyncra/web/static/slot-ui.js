@@ -159,15 +159,22 @@ function similarCandidateForSlot(prefix) {
   const hasAcceptedCandidate = state.files.has(prefix) && state.slotSources.get(prefix) === "similar";
   if (
     !hasAcceptedCandidate &&
-    (state.files.has(prefix) || (state.loadedPhotos.has(prefix) && !state.deletedSlots.has(prefix)))
+    (!similarDetectionEnabledForSlot(prefix) || state.files.has(prefix) ||
+      (state.loadedPhotos.has(prefix) && !state.deletedSlots.has(prefix)))
   ) {
     return null;
   }
   return state.similarCandidates.get(prefix) || null;
 }
 
+function similarDetectionEnabledForSlot(prefix) {
+  const detection = state.settings?.similar_file_detection;
+  return !detection || (detection.enabled && detection.slot_prefixes?.includes(prefix));
+}
+
 function isFreeSimilarSlot(prefix) {
   return (
+    similarDetectionEnabledForSlot(prefix) &&
     !state.files.has(prefix) &&
     !state.loadedPhotos.has(prefix) &&
     !similarCandidateForSlot(prefix)
