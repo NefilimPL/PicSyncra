@@ -206,31 +206,33 @@
 
 **Pliki** — `../web_data.py`, `app.py`, `static/settings-ui.js`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_data_users.py`. Zwykłe konto bez nadania nie może uruchomić operacji bezpośrednio przez API. Zmiana uprawnień działa bez ponownego logowania.
-- [ ] Uruchom `python -m pytest -q tests/test_web_data_users.py --tb=short` przed zmianą.
-- [ ] Dodaj osobne uprawnienia odczytu, eksportu, pobierania, kontroli, synchronizacji, edycji i usuwania. Egzekwuj je na serwerze. Zachowaj istniejące uprawnienia poza katalogiem.
-- [ ] Powtórz testy. Sprawdź stare konta, wyłączenie modułu i brak możliwości nadania dostępu do kosza osobie bez roli administratora.
-- [ ] Zapisz wynik odbioru 6A i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_data_users.py`. Zwykłe konto bez nadania nie może uruchomić operacji bezpośrednio przez API. Zmiana uprawnień działa bez ponownego logowania.
+- [x] Uruchom `python -m pytest -q tests/test_web_data_users.py --tb=short` przed zmianą.
+- [x] Dodaj osobne uprawnienia odczytu, eksportu, pobierania, kontroli, synchronizacji, edycji i usuwania. Egzekwuj je na serwerze. Zachowaj istniejące uprawnienia poza katalogiem.
+- [x] Powtórz testy. Sprawdź stare konta, wyłączenie modułu i brak możliwości nadania dostępu do kosza osobie bez roli administratora.
+- [x] Zapisz wynik odbioru 6A i przygotuj osobną zmianę.
 
 ### 6B. Katalog produktów
 
 **Pliki** — `../web_data.py`, `app.py`, `+static/catalog.js`, `static/index.html`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_catalog.py`. Filtr bez EAN zwraca osobne wpisy. Zmiana strony zachowuje filtry i stabilną kolejność.
-- [ ] Uruchom `python -m pytest -q tests/test_web_catalog.py --tb=short` przed zmianą.
-- [ ] Udostępnij stronicowane `GET /api/products` z wyszukiwaniem po polach produktu, dacie, autorze, brakach w slotach i znanych błędach integracji. Wykorzystaj istniejący indeks plików.
-- [ ] Powtórz testy. Sprawdź pustą bazę, duży zestaw testowy i brak połączenia FTP. Ładuj miniatury dla widocznych wierszy. Sprawdź uprawnienia z 6A.
-- [ ] Zapisz wynik odbioru 6B i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_catalog.py`. Filtr bez EAN zwraca osobne wpisy. Zmiana strony zachowuje filtry i stabilną kolejność.
+- [x] Uruchom `python -m pytest -q tests/test_web_catalog.py --tb=short` przed zmianą.
+- [x] Udostępnij stronicowane `GET /api/products` z wyszukiwaniem po polach produktu, dacie, autorze, brakach w slotach i znanych błędach integracji. Wykorzystaj istniejący indeks plików.
+- [x] Powtórz testy. Sprawdź pustą bazę, duży zestaw testowy i brak połączenia FTP. Ładuj miniatury dla widocznych wierszy. Sprawdź uprawnienia z 6A.
+- [x] Zapisz wynik odbioru 6B i przygotuj osobną zmianę.
 
 ### 6C. Operacje masowe
 
 **Pliki** — `+bulk.py`, `process_api.py`, `process_queue.py`, `static/catalog.js`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_bulk.py`. Po zatwierdzeniu zakresu nowy pasujący wpis nie trafia do partii. Cofnięcie uprawnień zatrzymuje dalsze zmiany.
-- [ ] Uruchom `python -m pytest -q tests/test_web_bulk.py --tb=short` przed zmianą.
-- [ ] Utrwal listę `product_id` i wersji. Najpierw udostępnij kontrolę, ZIP i Excel. Następnie osobno włącz synchronizację, optymalizację, edycję i usuwanie z ochroną kosza. Przed zmianami pokaż zakres i konflikty.
-- [ ] Powtórz testy. Sprawdź limity, ponowienie tylko błędów, zmianę wersji, anulowanie reszty, raport i odzyskanie partii w 5C. Każdy rodzaj operacji uruchamiaj niezależnie.
-- [ ] Zapisz wynik odbioru 6C i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_bulk.py`. Po zatwierdzeniu zakresu nowy pasujący wpis nie trafia do partii. Cofnięcie uprawnień zatrzymuje dalsze zmiany.
+- [x] Uruchom `python -m pytest -q tests/test_web_bulk.py --tb=short` przed zmianą.
+- [x] Utrwal listę `product_id` i wersji. Najpierw udostępnij kontrolę, ZIP i Excel.
+- [ ] Następnie osobno włącz synchronizację, optymalizację, edycję i usuwanie z ochroną kosza. Przed zmianami pokaż zakres i konflikty.
+- [x] Powtórz testy. Sprawdź limity, ponowienie tylko błędów, zmianę wersji, anulowanie reszty i raport. Każdy rodzaj operacji uruchamiaj niezależnie.
+- [ ] Po wdrożeniu 4C i 5C sprawdź odzyskanie partii w koszu.
+- [x] Zapisz wynik częściowego odbioru 6C i przygotuj osobną zmianę.
 
 ### 7A. Pomoc w panelu
 
@@ -274,6 +276,9 @@
 | 5A | 2026-12-22 dev-etap5 | Dwa szkice bez EAN, restart, konflikt, sesja, limit i zapis w kolejce. Chrome — Enter, przeciąganie, Przywróć, Później i Odrzuć | Do próby z 2A |
 | 5B | 2026-12-22 dev-etap5 | Nadpisanie, usunięcie, brak miejsca, uszkodzona kopia, retencja, uprawnienia i katalog połączony | Do pilotażu |
 | 5C | 2026-12-22 dev-etap5 | Konflikt jednego z dwóch produktów, wznowienie i zmiana roli. Chrome — odtworzenie dwóch plików | Do pilotażu |
+| 6A | 22.12.2026 · 079a5f5 | Konto operatora, administrator, odmowa API, zmiana praw bez logowania, wyłączenie modułu | Gotowe do próby stanowiskowej |
+| 6B | 22.12.2026 · 5f3003d | Pusta baza, 3000 produktów bez EAN, lokalny indeks i miniatura SQLite, filtry i stronicowanie w Edge | Gotowe do próby stanowiskowej |
+| 6C | 22.12.2026 · dev-etap6 | Kontrola, ZIP, XLSX, wersje, blokada konta, anulowanie, restart i raport. Edge z lokalnym API i danymi testowymi, eksport 25 wpisów. Zestaw etapu z testami integralności źródeł — 425 zaliczonych, 1 pominięty z powodu braku uprawnień do dowiązań | Częściowy odbiór. Zmiany masowe czekają na 4C i 5C. Pozostaje ręczna regresja stanowiskowa |
 | 7A | 22.12.2026 · dev-etap7 | 5 testów pomocy. Zestaw WEB 306 zaliczonych, 46 podtestów, 1 pominięty (uprawnienia do dowiązań). Edge z atrapą API, operator i administrator, moduły włączone i wyłączone, odczyt ustawień z SQLite. | Do próby na stanowisku po połączeniu zmian ekranów |
 
 Zrzuty z próby 1A na fikcyjnych danych pozostają lokalnie w `pytest-temp/stage1/`. Test przeglądarkowy w `tests/test_web_backgrounds.py` wymaga Playwright i zmiennej `PICSYNCRA_TEST_BROWSER` ustawionej na `msedge` lub `chrome`. Przed wydaniem pozostają próby ręczne z listy odbioru i pilotaż. Etap 1 nie został opublikowany.

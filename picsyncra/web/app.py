@@ -135,7 +135,7 @@ from .active_clients import ActiveClientRegistry
 from .user_notifications import Notifications
 from .process_retry import RetryService, build_manifest, remote_names, transfer_version
 from .process_progress import ProcessProgressGate
-from .process_api import ProcessApiDependencies, build_process_router
+from .process_api import ProcessApiDependencies, build_process_router, build_bulk_router
 from .process_models import (
     ProcessFormSnapshot as _ProcessFormSnapshot,
     QueuedUploadFile as _QueuedUploadFile,
@@ -7938,6 +7938,51 @@ def create_app() -> FastAPI:
             headers={"Cache-Control": "no-store"},
         )
 
+    from .. import web_data as catalog
+
+    def catalog_user(request: Request, permission="read"):
+        user = _current_user_payload(request)
+        grants = (list(catalog.CATALOG_PERMISSIONS) if user.get("role") == "admin"
+                  else catalog.catalog_grants(user.get("catalog_permissions")))
+        if (config.CONFIG.get("web_catalog") is not True or not user.get("enabled")
+                or user.get("locked") or "read" not in grants or permission not in grants):
+            raise HTTPException(403, "Brak dostępu do katalogu lub operacji.")
+        return user, grants
+
+    app.include_router(build_bulk_router(catalog_user, lambda: _PROCESS_QUEUE))
+
+    @app.get("/api/products/access")
+    def catalog_access(request: Request):
+        return {"permissions": catalog_user(request)[1]}
+
+    @app.get("/api/products")
+    def products(request: Request, q: str = "", author: str = "", date: str = "",
+                 missing: bool = False, errors: bool = False, no_ean: bool = False,
+                 page: int = 1, size: int = 25):
+        _, grants = catalog_user(request)
+        if not 1 <= size <= 100 or page < 1:
+            raise HTTPException(422, "Nieprawidłowa strona lub rozmiar strony.")
+        return dict(catalog.catalog_page(q=q, author=author, date=date, missing=missing,
+                                         errors=errors, no_ean=no_ean, page=page, size=size),
+                    permissions=grants)
+
+    @app.get("/api/products/thumbnail")
+    def product_thumbnail(request: Request, product_id: str):
+        catalog_user(request)
+        entry = catalog.find_entry_by_identity(product_id=product_id)
+        if entry:
+            files = catalog.catalog_files(entry, catalog._get_file_index()) or {}
+            for path in files.values():
+                if path.suffix.lower() in catalog.IMAGE_PREVIEW_EXTENSIONS:
+                    try:
+                        path = catalog.catalog_local_file(path)
+                        return Response(_thumbnail_bytes(str(path), width=112, height=96),
+                                        media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+                    except OSError:
+                        continue
+        raise HTTPException(404, "Brak miniatury.")
+
+
     @app.get("/api/users")
     def users_get(request: Request) -> Dict[str, Any]:
         user = _require_admin(request)
@@ -7969,6 +8014,7 @@ def create_app() -> FastAPI:
         try:
             users = update_user(
                 username,
+                catalog_permissions=payload.get("catalog_permissions"),
                 enabled=payload.get("enabled") if "enabled" in payload else None,
                 role=payload.get("role") if "role" in payload else None,
                 password=payload.get("password") if "password" in payload else None,

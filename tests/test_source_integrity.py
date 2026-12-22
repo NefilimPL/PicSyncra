@@ -167,10 +167,10 @@ class SourceIntegrityTests(unittest.TestCase):
         self.assertIsNotNone(runtime_js_match)
         self.assertIsNotNone(diagnostics_js_match)
         self.assertIsNotNone(js_match)
-        self.assertEqual(css_match.group(1), "20261222-slot-layout")
+        self.assertEqual(css_match.group(1), "20261222-web-css")
         self.assertEqual(runtime_js_match.group(1), "20260728-runtime-poll1")
         self.assertEqual(diagnostics_js_match.group(1), "20260825-ocr-overlay-layout2")
-        self.assertEqual(js_match.group(1), "20261222-slots")
+        self.assertEqual(js_match.group(1), "20261222-web-js")
         self.assertNotEqual(css_match.group(1), js_match.group(1))
 
     def test_resource_detail_copy_explains_clients_and_latch_stages(self) -> None:

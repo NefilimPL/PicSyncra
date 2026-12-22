@@ -1,6 +1,7 @@
 // Classic script: definitions only; shared application state is initialized by app.js.
 
 function renderSettingsApp() {
+  window.dispatchEvent(new Event("catalog-access"));
   const s = state.settings;
   const form = document.createElement("form");
   form.className = "settings-form";
@@ -75,6 +76,7 @@ function renderSettingsApp() {
         s.local_file_index,
         "Backend sprawdza lokalne pliki przy wczytywaniu statusow slotow."
       ),
+      checkField("web_catalog", "Katalog produktów", s.web_catalog, "Dostęp operatorów ustawisz na liście użytkowników."),
       actionRow(diagnosticButton("local", "Test folderow backendu"), fileIndexRefreshButton())
     ),
     settingsFieldGroup("Widok panelu",
@@ -97,6 +99,7 @@ function renderSettingsApp() {
       data_mode: data.get("data_mode"),
       database_location_mode: data.get("database_location_mode"),
       database_path: data.get("database_path"),
+      web_catalog: data.has("web_catalog"),
       local_file_index: data.has("local_file_index"),
       product_fields: collectProductFieldSettings(data),
     },
@@ -1255,8 +1258,18 @@ function renderSettingsUsers() {
     revokeExtension.type = "button";
     revokeExtension.textContent = "Uniewaznij token";
     actions.className = "user-actions";
+    const grants = document.createElement("details");
+    grants.style.gridColumn = "1 / -1";
+    grants.innerHTML = "<summary>Katalog produktów (administrator ma pełny dostęp)</summary>";
+    for (const [key, title] of Object.entries({
+      read: "Odczyt", export: "Excel", download: "ZIP", check: "Kontrola",
+      sync: "Synchronizacja", edit: "Edycja", delete: "Usuwanie"
+    })) {
+      grants.append(checkField(key, title, user.catalog_permissions?.includes(key)));
+    }
     save.addEventListener("click", async () => {
       const payload = {
+        catalog_permissions: Array.from(grants.querySelectorAll("input:checked"), input => input.name),
         enabled: enabled.checked,
         role: role.value,
         email: userEmailInput.value,
@@ -1316,7 +1329,7 @@ function renderSettingsUsers() {
       renderSettings();
     });
     actions.append(save, unlock, revokeSessions, revokeExtension);
-    row.append(name, role, userEmailInput, passwordInput, enabledWrap, actions);
+    row.append(name, role, userEmailInput, passwordInput, enabledWrap, actions, grants);
     list.appendChild(row);
   }
   wrapper.append(

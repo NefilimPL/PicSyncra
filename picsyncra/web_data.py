@@ -1083,6 +1083,13 @@ def field_suggestions(
     return _dedupe([*existing, *workbook], limit=bounded_limit)
 
 
+CATALOG_PERMISSIONS = ("read", "export", "download", "check", "sync", "edit", "delete")
+
+
+def catalog_grants(values):
+    return [key for key in CATALOG_PERMISSIONS if isinstance(values, list) and key in values]
+
+
 def _public_user(user: dict[str, object]) -> dict[str, object]:
     now = time.time()
     lock_until = _float_user_value(user.get("login_locked_until"))
@@ -1095,6 +1102,7 @@ def _public_user(user: dict[str, object]) -> dict[str, object]:
     return {
         "id": _text(user.get("id")),
         "username": _text(user.get("username")),
+        "catalog_permissions": catalog_grants(user.get("catalog_permissions")),
         "email": normalize_email_address(user.get("email")),
         "role": "admin" if _text(user.get("role")) == "admin" else "user",
         "enabled": bool(user.get("enabled", True)),
@@ -1182,6 +1190,7 @@ def _normalized_user_record(item: dict[str, object]) -> dict[str, object] | None
     return {
         "id": _normalized_user_id(item.get("id")),
         "username": username,
+        "catalog_permissions": catalog_grants(item.get("catalog_permissions")),
         "email": normalize_email_address(item.get("email")),
         "role": "admin" if role == "admin" else "user",
         "enabled": bool(item.get("enabled", True)),
@@ -1469,6 +1478,7 @@ def update_user(
     unlock: bool | None = None,
     revoke_sessions: bool | None = None,
     revoke_extension_token: bool | None = None,
+    catalog_permissions: list[str] | None = None,
     current_username: str = "",
 ) -> list[dict[str, object]]:
     """Update a web user account."""
@@ -1477,6 +1487,8 @@ def update_user(
     for user in users:
         if user["username"].lower() != _text(username).lower():
             continue
+        if catalog_permissions is not None:
+            user["catalog_permissions"] = catalog_grants(catalog_permissions)
         if enabled is not None:
             if _text(current_username).lower() == _text(username).lower() and not bool(enabled):
                 raise ValueError("Nie mozna wylaczyc konta, na ktorym jestes zalogowany.")
@@ -1610,6 +1622,105 @@ def find_entry_by_identity(*, product_id: str = "", ean: str = "") -> dict[str, 
     if record:
         return entry_to_payload(_entry_from_record(record))
     return None
+
+
+def catalog_entries():
+    store = _active_sqlite_store()
+    lists = store.load_lists() if store else prepare_excel_lists()
+    for record in lists.get(ENTRY_RECORDS_KEY, []):
+        yield entry_to_payload(_entry_from_record(record))
+
+
+def catalog_version(entry, files=None):
+    revisions = {}
+    for key, path in (files or {}).items():
+        try:
+            stat = catalog_local_file(path).stat()
+            revisions[key] = (path.name, stat.st_size, stat.st_mtime_ns)
+        except OSError:
+            revisions[key] = None
+    return hashlib.sha256(json.dumps([entry, revisions], sort_keys=True).encode()).hexdigest()
+
+
+def catalog_files(entry, index):
+    if index is None or not index.has_snapshot():
+        return None
+    fields = normalize_product_fields(config.CONFIG.get(PRODUCT_FIELDS_KEY),
+                                      legacy_color_labels=config.CONFIG.get(COLOR_FIELD_LABELS_KEY))
+    values = effective_product_values(entry, fields)
+    args = (values.get("name"), values.get("type_name"), values.get("model"),
+            [values.get(f"color{i}") for i in range(1, 4)], values.get("extra"))
+    names = index.get_product_files(*args) or []
+    if not names:
+        return {}
+    directory = Path(build_product_directory(settings.l, *args))
+    ean = _text(entry.get("ean")) or NO_EAN_PLACEHOLDER
+    files = {}
+    for name in sorted(names):
+        slot = parse_slot_filename(name)
+        if slot and slot.basename == name and slot.ean.casefold() == ean.casefold():
+            files[slot.normalized_label] = directory / name
+    return files
+
+
+def catalog_local_file(path):
+    resolved = path.resolve(strict=True)
+    if not resolved.is_relative_to(Path(settings.l).resolve(strict=True)) or not resolved.is_file():
+        raise FileNotFoundError
+    return resolved
+
+
+def catalog_slots():
+    return {normalize_slot_prefix(item["prefix"]) or item["prefix"] for item in config.CONFIG.get(SLOT_DEFS_KEY, [])
+            if item.get("prefix")}
+
+
+def catalog_page(*, q="", author="", date="", missing=False, errors=False, no_ean=False,
+                 page=1, size=25):
+    history = {}
+    for event in _load_history_records():
+        pid = event.get("product_id")
+        if pid and event.get("time", "") >= history.get(pid, {}).get("time", ""):
+            history[pid] = event
+    index = _get_file_index(start=True)
+    slots = catalog_slots()
+    matches = []
+    for entry in catalog_entries():
+        pid = entry["product_id"]
+        if not pid or (no_ean and entry.get("ean", "").upper() not in ("", NO_EAN_PLACEHOLDER)):
+            continue
+        if q and q.strip().casefold() not in " ".join(entry.values()).casefold():
+            continue
+        event = history.get(pid, {})
+        user, when = event.get("user", ""), event.get("time", "")
+        if author.casefold() not in user.casefold() or not when.startswith(date):
+            continue
+        details = event.get("details") if isinstance(event.get("details"), dict) else {}
+        failed = []
+        for key in ("ftp", "sql", "pimcore"):
+            status = details.get(key)
+            if details.get(key + "_error") or (isinstance(status, dict) and
+                    (status.get("error") or status.get("errors") or status.get("ok") is False)):
+                failed.append(key.upper())
+        if errors and not failed:
+            continue
+        if missing:
+            files = catalog_files(entry, index)
+            if files is None or not slots.difference(files):
+                continue
+        matches.append((entry, user, when, failed))
+    matches.sort(key=lambda row: (row[0]["name"].casefold(), row[0]["product_id"]))
+    items = []
+    for entry, user, when, failed in matches[(page - 1) * size:page * size]:
+        files = catalog_files(entry, index)
+        items.append(dict(entry, author=user, time=when, errors=failed, version=catalog_version(entry),
+                          photo_version=catalog_version(entry, files),
+                          missing=None if files is None else sorted(slots.difference(files)),
+                          thumbnail=any(p.suffix.lower() in IMAGE_PREVIEW_EXTENSIONS
+                                        for p in (files or {}).values())))
+    return {"items": items, "total": len(matches), "page": page, "size": size,
+            "indexed": index is not None and index.has_snapshot()}
+
 
 
 def save_web_entry(payload: dict[str, object]) -> dict[str, object]:
@@ -3299,6 +3410,8 @@ def update_settings(payload: dict[str, object]) -> dict[str, object]:
         config.initialize_config(interactive=False)
     cfg = config.CONFIG
 
+    if "web_catalog" in app_payload:
+        cfg["web_catalog"] = app_payload["web_catalog"] is True
     if LOCAL_FILE_INDEX_KEY in app_payload:
         cfg[LOCAL_FILE_INDEX_KEY] = bool(app_payload.get(LOCAL_FILE_INDEX_KEY))
     if AUTO_CONTENT_FIT_KEY in app_payload:
@@ -3543,6 +3656,7 @@ def settings_snapshot() -> dict[str, object]:
         "auth_enabled": True,
         "users": load_users(),
         "app_secret_set": bool(_text(common.APP_SECRET)),
+        "web_catalog": cfg.get("web_catalog") is True,
         "local_file_index": bool(cfg.get(LOCAL_FILE_INDEX_KEY, True)),
         "auto_content_fit": bool(cfg.get(AUTO_CONTENT_FIT_KEY, False)),
         "photo_checks": config.normalize_photo_checks(cfg.get("photo_checks")),

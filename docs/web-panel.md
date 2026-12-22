@@ -12,6 +12,23 @@ Każdy operator może ustawić kolor, gradient, zorzę, fale, cząsteczki albo w
 
 Po zalogowaniu ustawienia zapisują się w SQLite na koncie operatora i wczytują na innych urządzeniach po otwarciu panelu. Przy pierwszym wyborze można użyć starszego motywu przeglądarki. Gdy serwer działa bez logowania, ustawienia są wspólne dla osób korzystających z tego samego profilu przeglądarki. W tym trybie serwer sprawdza przesłany obraz, a przeglądarka przechowuje go lokalnie.
 
+## Katalog produktów
+
+Administrator włącza **Katalog produktów** w ustawieniach aplikacji, w grupie **Indeks lokalny**. Domyślnie katalog jest wyłączony. W ustawieniach użytkowników rozwiń sekcję katalogu przy koncie, zaznacz **Odczyt** oraz wybrane operacje i zapisz konto. Administrator ma wszystkie dostępne operacje. Zmiany działają bez ponownego logowania. Po zmianie dostępu wróć do karty panelu i otwórz katalog ponownie.
+
+Wpisz fragment nazwy, typu, modelu, koloru, EAN lub identyfikatora i wybierz **Szukaj**. Autor, data i błędy integracji dotyczą ostatniego zdarzenia produktu w dostępnej historii. Brak zgłoszonego błędu nie potwierdza stanu usługi. Katalog nie łączy się z FTP. Miniatury i braki dotyczą indeksu lokalnego. Jeśli jest nieaktualny, odśwież go w ustawieniach. Każdy produkt bez EAN ma własny identyfikator.
+
+Zaznacz produkty na jednej lub kilku stronach, maksymalnie 100 w partii. Ponowne wyszukanie czyści wybór. Przycisk operacji uruchamia zadanie dla zaznaczonych wpisów.
+
+- **Kontrola** wyświetla brakujące sloty w raporcie.
+- **ZIP** pakuje lokalne pliki z indeksu do ponumerowanych folderów w kolejności wyboru. Limit wynosi 64 MiB. Produkty bez plików lub przekraczające dostępny limit trafiają do raportu błędów.
+- **Excel** eksportuje pola produktu do XLSX. EAN pozostaje tekstem.
+
+W razie konfliktu wersji odśwież wyniki i sprawdź wpis przed ponownym wyborem. **Ponów błędy** pomija konflikty. **Anuluj resztę** przerywa partię po bieżącej pozycji. Anulowana partia nie udostępnia pliku. Po zamknięciu i ponownym otwarciu katalogu w tej samej karcie można sprawdzić ostatni raport. Po restarcie serwera przerwane zadania nie startują samoczynnie. Serwer usuwa raporty i pliki wynikowe starsze niż dobę przy rozpoczęciu kolejnej partii. Są przechowywane w folderze `web_catalog_batches` w katalogu bazowym.
+
+Uprawnienia synchronizacji, edycji i usuwania są zarezerwowane dla kolejnego wydania. Masowe zmiany, w tym optymalizacja, wymagają wdrożenia 4C i 5C. Uprawnienia katalogu nie przyznają dostępu do kosza.
+
+
 ## Zakres
 
 Panel pozwala użytkownikom w przeglądarce:
