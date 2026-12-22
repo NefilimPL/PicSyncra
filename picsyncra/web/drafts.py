@@ -1,5 +1,7 @@
 """Private WEB drafts. The database is outside all public file roots."""
+import hashlib
 import json
+from contextvars import ContextVar
 import sqlite3
 import time
 import uuid
@@ -10,8 +12,43 @@ from fastapi import HTTPException, Request
 from ..sqlite_store import continuity_db
 
 
+active_request = ContextVar("draft_request", default=None)
+
+
 def owner(user):
     return str(user.get("id") or user["username"])
+
+
+def cache_prefix(web, request, user):
+    scope = web._user_cache_scope(request, user["username"])
+    digest = hashlib.sha256(f"{owner(user)}:{scope}".encode()).hexdigest()
+    return f"draft-{digest}-"
+
+
+def check_access(web, path):
+    request = active_request.get()
+    if request and Path(path).name.startswith("draft-") and web._is_upload_cache_path(path):
+        user = web._current_user_payload(request)
+        if not Path(path).name.startswith(cache_prefix(web, request, user)):
+            raise HTTPException(403, "Zdjęcie należy do innej sesji.")
+
+
+def changed(web, data):
+    key = data["fields"].get("product_id")
+    base = web.find_entry_by_identity(product_id=key) if key else None
+    return base != data["base"] or any(
+        web._file_version(p) != version for p, version in data["paths"].values()
+    )
+
+
+def check_version(web, form):
+    if not form.get("_draft_owner"):
+        return
+    with continuity_db(web.settings.AC) as db:
+        row = db.execute("SELECT data FROM drafts WHERE owner=? AND id=? AND revision=?",
+                         (form.get("_draft_owner"), form.get("draft_id"), form.get("draft_revision"))).fetchone()
+    if not row or changed(web, json.loads(row[0])):
+        raise ValueError("Szkic, produkt lub zdjęcie zmieniło się przed zapisem.")
 
 
 def completed(root, form):
@@ -24,6 +61,9 @@ def completed(root, form):
 def register(app, web):
     def context(request):
         user = web._current_user_payload(request)
+        csrf = web._csrf_token(request)
+        if csrf and request.headers.get(web.CSRF_HEADER) != csrf:
+            raise HTTPException(403, "Zmieniono sesję. Odśwież panel.")
         options = web._processing_settings()
         if not options.get("drafts_enabled"):
             raise HTTPException(403, "Szkice są wyłączone.")
@@ -73,6 +113,8 @@ def register(app, web):
                     if not token:
                         continue
                     path = Path(web._path_from_file_token(token))
+                    if attr == "token" and item.get("file_version") and item["file_version"] != web._file_version(str(path)):
+                        raise HTTPException(409, "Zdjęcie ma nowszą wersję.")
                     ref = f"{i}:{group}:{attr}"
                     if group == "deleted" or web._path_is_under_root(str(path), web.settings.l):
                         paths[ref] = [str(path), web._file_version(str(path))]
@@ -82,7 +124,9 @@ def register(app, web):
         size = len(data.encode()) + sum(p.stat().st_size for _, p in files)
         try:
             with database(options) as db:
-                old = db.execute("SELECT revision FROM drafts WHERE owner=? AND id=?", (uid, key)).fetchone()
+                old = db.execute("SELECT revision,data FROM drafts WHERE owner=? AND id=?", (uid, key)).fetchone()
+                if old and changed(web, json.loads(old["data"])):
+                    raise HTTPException(409, "Produkt lub zdjęcie ma nowszą wersję.")
                 if (old[0] if old else "") != body.get("revision", ""):
                     raise HTTPException(409, "Szkic ma nowszą wersję lub został usunięty.")
                 db.execute("DELETE FROM drafts WHERE owner=? AND id=?", (uid, key))
@@ -108,11 +152,9 @@ def register(app, web):
             if not row:
                 raise HTTPException(404, "Brak szkicu.")
             data = json.loads(row["data"])
-            paths = data.pop("paths")
-            if product(data["fields"]) != data["base"] or any(
-                web._file_version(p) != version for p, version in paths.values()
-            ):
+            if changed(web, data):
                 raise HTTPException(409, "Produkt lub zdjęcie ma nowszą wersję. Szkic zachowano.")
+            paths = data.pop("paths")
             for ref, (path, _) in paths.items():
                 i, group, attr = ref.split(":")
                 if group == "deleted":
@@ -122,8 +164,11 @@ def register(app, web):
                                                 (row["revision"],)):
                 i, group, attr = ref.split(":")
                 item = data["slots"][int(i)][group]
-                path = cache / (uuid.uuid4().hex + ext)
-                path.write_bytes(content)
+                if group == "photo" and ref in paths:
+                    path = Path(paths[ref][0])
+                else:
+                    path = cache / (cache_prefix(web, request, user) + uuid.uuid4().hex + ext)
+                    path.write_bytes(content)
                 token = web._file_token(str(path))
                 item[attr] = token
                 prefix = "ftp_" if attr == "ftp_token" else ""

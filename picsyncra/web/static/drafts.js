@@ -25,7 +25,7 @@ globalThis.webDrafts = (() => {
   }
 
   function observe() {
-    if (!state.processing?.drafts_enabled || !current || current.busy) return;
+    if (!state.processing?.drafts_enabled || !current || current.busy || current.submitting) return;
     const value = snapshot();
     if (value === current.last) return;
     clearTimeout(timer);
@@ -36,39 +36,61 @@ globalThis.webDrafts = (() => {
       return;
     }
     const draft = current;
-    timer = setTimeout(async () => {
+    timer = setTimeout(() => {
       if (current !== draft || !state.processing.drafts_enabled) return;
-      status.textContent = "Zapisywanie szkicu…";
-      try {
-        draft.busy = requestJson("/api/drafts/" + draft.id, {
-          method: "PUT", headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({...JSON.parse(value), revision: draft.revision})
-        });
-        draft.revision = (await draft.busy).revision;
-        if (current === draft) status.textContent = "Szkic zapisany";
-      } catch (error) {
+      persist(draft, value).catch(error => {
         if (current === draft) status.textContent = error.message;
-      } finally {
-        draft.busy = null;
-      }
+      });
     }, state.processing.draft_delay * 1000);
+  }
+
+  async function persist(draft, value) {
+    status.textContent = "Zapisywanie szkicu…";
+    try {
+      draft.busy = requestJson("/api/drafts/" + draft.id, {
+        method: "PUT", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({...JSON.parse(value), revision: draft.revision})
+      });
+      draft.revision = (await draft.busy).revision;
+      draft.saved = value;
+      if (current === draft) status.textContent = "Szkic zapisany";
+    } finally {
+      draft.busy = null;
+    }
   }
 
   async function attach(data) {
     if (!state.processing?.drafts_enabled) return;
     clearTimeout(timer);
-    if (current.busy) await current.busy.catch(() => {});
-    if (current.revision) {
-      data.set("draft_id", current.id);
-      data.set("draft_revision", current.revision);
+    const draft = current;
+    draft.submitting = true;
+    if (draft.busy) await draft.busy;
+    const value = snapshot();
+    if (value !== draft.saved && (hasPendingUserChanges() || draft.revision)) {
+      await persist(draft, value);
     }
-    current.last = null;
+    if (current !== draft || value !== snapshot()) throw new Error("Formularz zmienił się podczas zapisu.");
+    if (draft.revision) {
+      data.set("draft_id", draft.id);
+      data.set("draft_revision", draft.revision);
+    }
+  }
+
+  function resume() {
+    if (current?.submitting) {
+      current.submitting = false;
+      current.last = null;
+    }
+  }
+
+  function read(path) {
+    return requestJson(path, {headers: {"X-PicSyncra-CSRF": state.csrfToken || ""}});
   }
 
   async function restore(id) {
     const before = current;
     const value = snapshot();
-    const draft = await requestJson("/api/drafts/" + encodeURIComponent(id));
+    const draft = await read("/api/drafts/" + encodeURIComponent(id));
     if (current !== before || snapshot() !== value) return;
     if (draft.slots.some(s => !state.slots.some(t => t.prefix === s.prefix))) {
       throw new Error("Zmieniono konfigurację slotów. Szkic zachowano.");
@@ -89,13 +111,14 @@ globalThis.webDrafts = (() => {
     renderSlots();
     updateSubmitButtonState();
     current = {id, revision: draft.revision, last: snapshot()};
+    current.saved = current.last;
     status.textContent = "Przywrócono szkic";
     dialog.close();
   }
 
   async function show(auto = false) {
     const active = session;
-    const {items} = await requestJson("/api/drafts");
+    const {items} = await read("/api/drafts");
     if (active !== session || (auto && (!items.length || hasPendingUserChanges()))) return;
     const message = document.createElement("p");
     message.textContent = items.length ? "Moje szkice" : "Nie masz szkiców";
@@ -145,5 +168,5 @@ globalThis.webDrafts = (() => {
     interval = setInterval(observe, 350);
     show(true).catch(error => status.textContent = error.message);
   }
-  return {start, reset, attach};
+  return {start, reset, attach, resume};
 })();

@@ -44,7 +44,7 @@ def archive(web, changes, operation, username, product_id):
         limit = web._processing_settings()["recovery_mb"] * 1024**2
         used = db.execute("SELECT coalesce(sum(length(content)),0) FROM archive").fetchone()[0]
         for slot, path, replacement in changes:
-            relative = str(path.absolute().relative_to(root))
+            relative = str((path.parent.resolve() / path.name).relative_to(root))
             path = target(web, relative)
             if not path.exists():
                 continue
@@ -65,16 +65,16 @@ def archive(web, changes, operation, username, product_id):
 def protector(web, operation, username, product_id, deletes, existing, explicit):
     """Called after staging all outputs, before the first destructive write."""
     def protect(outputs):
-        changes = {Path(path): (slot, Path(path), Path(source)) for slot, path, source in outputs}
+        changes = {Path(path).resolve(): (slot, Path(path), Path(source)) for slot, path, source in outputs}
         for item in deletes:
             if item.get("local_path"):
                 path = Path(item["local_path"])
-                changes.setdefault(path, (item["prefix"], path, None))
+                changes.setdefault(path.resolve(), (item["prefix"], path, None))
         for slot in explicit:
             previous = existing.get(slot, {}).get("path")
             if previous:
                 path = Path(previous)
-                changes.setdefault(path, (slot, path, None))
+                changes.setdefault(path.resolve(), (slot, path, None))
         try:
             archive(web, changes.values(), operation or uuid.uuid4().hex, username, product_id)
         except (OSError, sqlite3.Error) as exc:

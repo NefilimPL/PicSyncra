@@ -1643,6 +1643,7 @@ def _path_from_file_token(token: str, *, require_exists: bool = True) -> str:
             status_code=403,
             detail="Token pliku wygasl. Odswiez liste zdjec i sprobuj ponownie.",
         )
+    drafts.check_access(sys.modules[__name__], path)
     if require_exists and not os.path.isfile(path):
         raise HTTPException(status_code=404, detail="Nie znaleziono pliku.")
     return path
@@ -3539,6 +3540,7 @@ def _process_upload_snapshot(
         mark(34, "Przetwarzanie plikow", current_key="local_files", current_label="Zapis/przetwarzanie plikow lokalnych")
         check_cancelled()
         with recovery.local_changes:
+            drafts.check_version(sys.modules[__name__], form)
             protection = {}
             if _processing_settings().get("recovery_enabled"):
                 protection["before_replace"] = recovery.protector(
@@ -5549,7 +5551,14 @@ def create_app() -> FastAPI:
             _validate_mutating_request(request)
         except HTTPException as exc:
             return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
-        return await call_next(request)
+        context = drafts.active_request.set(request)
+        try:
+            response = await call_next(request)
+            if request.url.path.startswith(("/api/drafts", "/api/recovery")):
+                response.headers["Cache-Control"] = "no-store"
+            return response
+        finally:
+            drafts.active_request.reset(context)
 
     @app.middleware("http")
     async def _guard_rate_limits(request: Request, call_next):
@@ -6657,7 +6666,7 @@ def create_app() -> FastAPI:
     def file_preview(request: Request, token: str) -> FileResponse:
         _require_user(request)
         path = _path_from_file_token(token)
-        return FileResponse(path, headers={"Cache-Control": "private, max-age=300"})
+        return FileResponse(path, headers={"Cache-Control": "no-store" if _is_upload_cache_path(path) else "private, max-age=300"})
 
     @app.get("/api/thumbnail")
     def file_thumbnail(
@@ -6678,7 +6687,7 @@ def create_app() -> FastAPI:
         return Response(
             content=content,
             media_type="image/jpeg",
-            headers={"Cache-Control": "private, max-age=900"},
+            headers={"Cache-Control": "no-store" if _is_upload_cache_path(path) else "private, max-age=900"},
         )
 
     @app.post("/api/lists/{list_key}")

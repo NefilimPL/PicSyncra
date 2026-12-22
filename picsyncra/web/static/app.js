@@ -12351,6 +12351,7 @@ for (const name of Object.keys(fieldListKey)) {
 }
 
 function handleProductSubmitError(error) {
+  globalThis.webDrafts?.resume();
   stopProcessStatusTicker();
   showError(error);
   setBusy(false, "");

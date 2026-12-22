@@ -40,3 +40,39 @@ def test_recovery(tmp_path, monkeypatch):
     assert client.post(endpoint).status_code == 409
     options["recovery_enabled"] = False
     assert client.get("/api/recovery").status_code == 403
+
+def test_corrupt_missing_full_and_retention(tmp_path, monkeypatch):
+    from picsyncra.web import recovery
+    from picsyncra.sqlite_store import continuity_db
+    import sqlite3
+
+    options = dict(recovery_enabled=True, recovery_days=1, recovery_mb=1)
+    monkeypatch.setattr(web.settings, "AC", str(tmp_path))
+    monkeypatch.setattr(web.settings, "l", str(tmp_path / "photos"))
+    monkeypatch.setattr(web, "_processing_settings", lambda: options)
+    monkeypatch.setattr(web, "_current_user_payload", lambda request: {"username": "abc", "role": "admin"})
+    path = tmp_path / "photos" / "one.jpg"
+    path.parent.mkdir()
+    path.write_bytes(b"old")
+    deletes = [{"prefix": "01", "local_path": str(path)}]
+    protect = recovery.protector(web, "op", "ada", "p1", deletes, {}, set())
+    with monkeypatch.context() as m:
+        def full(*args, **kwargs):
+            raise sqlite3.OperationalError("database or disk is full")
+        m.setattr(recovery, "continuity_db", full)
+        with pytest.raises(ValueError):
+            protect([])
+    assert path.read_bytes() == b"old"
+    protect([])
+    path.unlink()
+    client = TestClient(web.create_app())
+    item = client.get("/api/recovery").json()["items"][0]
+    endpoint = "/api/recovery/" + item["id"] + "/restore"
+    with continuity_db(tmp_path) as db:
+        db.execute("UPDATE archive SET content=?", (b"bad",))
+    assert client.post(endpoint).status_code == 409
+    assert not path.exists()
+    with continuity_db(tmp_path) as db:
+        db.execute("UPDATE archive SET created=0")
+    assert client.post(endpoint).status_code == 404
+    assert not path.exists()
