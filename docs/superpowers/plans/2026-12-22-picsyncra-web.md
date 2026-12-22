@@ -46,31 +46,31 @@
 
 **Pliki** — `static/app.css`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_ui_integrity.py`. Przy 1920 px obszaru CSS panel przekracza 1540 px, a przy 1366 px i powiększeniu 125% strona nie przewija się w poziomie.
-- [ ] Uruchom `python -m pytest -q tests/test_web_ui_integrity.py --tb=short` przed zmianą.
-- [ ] Usuń limit 1540 px z `.workspace`, zachowaj kolumnę 280–360 px i automatyczną siatkę `.slot-grid` z minimum 190 px. Zachowaj mobilny układ jednokolumnowy.
-- [ ] Powtórz testy. Porównaj zrzuty przed i po dla 1366, 1920, 2560 i 3440 px oraz skalowania 100%, 125%, 150%. Zmierz marginesy, liczbę kolumn i widoczność przycisków przy długiej nazwie. Nie wymuszaj liczby kolumn.
-- [ ] Zapisz wynik odbioru 1A i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_ui_integrity.py`. Przy 1920 px obszaru CSS panel przekracza 1540 px, a przy 1366 px i powiększeniu 125% strona nie przewija się w poziomie.
+- [x] Uruchom `python -m pytest -q tests/test_web_ui_integrity.py --tb=short` przed zmianą.
+- [x] Usuń limit 1540 px z `.workspace`, zachowaj kolumnę 280–360 px i automatyczną siatkę `.slot-grid` z minimum 190 px. Zachowaj mobilny układ jednokolumnowy.
+- [x] Powtórz testy. Porównaj zrzuty przed i po dla 1366, 1920, 2560 i 3440 px oraz skalowania 100%, 125%, 150%. Zmierz marginesy, liczbę kolumn i widoczność przycisków przy długiej nazwie. Nie wymuszaj liczby kolumn.
+- [x] Zapisz wynik odbioru 1A i przygotuj osobną zmianę.
 
 ### 1B. Moje ustawienia
 
 **Pliki** — `app.py`, `+preferences.py`, `static/index.html`, `static/app.js`, `+static/preferences.js`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_preferences.py`. Dwa konta w jednej przeglądarce mają różne motywy. Drugie urządzenie odczytuje wybór pierwszego konta. Próba zmiany cudzych preferencji kończy się odmową.
-- [ ] Uruchom `python -m pytest -q tests/test_web_preferences.py --tb=short` przed zmianą.
-- [ ] Dodaj `GET/PUT /api/me/preferences` dla zalogowanego konta, z listą dozwolonych pól i walidacją. Przechowuj je w SQLite osobno od konfiguracji systemowej. Stary motyw lokalny proponuj tylko przy pierwszym wyborze.
-- [ ] Powtórz testy. Udostępnij panel zwykłemu użytkownikowi. Sprawdź reset, wylogowanie i brak dostępu do ustawień administratora. Przy wyłączonym logowaniu stosuj preferencje lokalne.
-- [ ] Zapisz wynik odbioru 1B i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_preferences.py`. Dwa konta w jednej przeglądarce mają różne motywy. Drugie urządzenie odczytuje wybór pierwszego konta. Próba zmiany cudzych preferencji kończy się odmową.
+- [x] Uruchom `python -m pytest -q tests/test_web_preferences.py --tb=short` przed zmianą.
+- [x] Dodaj `GET/PUT /api/me/preferences` dla zalogowanego konta, z listą dozwolonych pól i walidacją. Przechowuj je w SQLite osobno od konfiguracji systemowej. Stary motyw lokalny proponuj tylko przy pierwszym wyborze.
+- [x] Powtórz testy. Udostępnij panel zwykłemu użytkownikowi. Sprawdź reset, wylogowanie i brak dostępu do ustawień administratora. Przy wyłączonym logowaniu stosuj preferencje lokalne.
+- [x] Zapisz wynik odbioru 1B i przygotuj osobną zmianę.
 
 ### 1C. Tła i czytelność
 
 **Pliki** — `static/preferences.js`, `static/app.css`, `+static/backgrounds.js`, `preferences.py`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_backgrounds.py`. Zmiana tła nie zmienia koloru powierzchni pod zdjęciem. Przy wyłączonych animacjach i w ukrytej karcie nie działa pętla animacji.
-- [ ] Uruchom `python -m pytest -q tests/test_web_backgrounds.py --tb=short` przed zmianą.
-- [ ] Rozszerz preferencje o jasny i ciemny motyw, kolory, gradient, trzy efekty (zorza, fale, cząsteczki) i własny JPG/PNG/WEBP. Sprawdź format, wymiary i rozmiar po stronie serwera. Ogranicz odczyt pliku do właściciela.
+- [x] Dodaj przypadek testowy w `tests/test_web_backgrounds.py`. Zmiana tła nie zmienia koloru powierzchni pod zdjęciem. Przy wyłączonych animacjach i w ukrytej karcie nie działa pętla animacji.
+- [x] Uruchom `python -m pytest -q tests/test_web_backgrounds.py --tb=short` przed zmianą.
+- [x] Rozszerz preferencje o jasny i ciemny motyw, kolory, gradient, trzy efekty (zorza, fale, cząsteczki) i własny JPG/PNG/WEBP. Sprawdź format, wymiary i rozmiar po stronie serwera. Ogranicz odczyt pliku do właściciela.
 - [ ] Powtórz testy. Dodaj podgląd, reset, intensywność i ograniczenie ruchu. Sprawdź kontrast, płynność przeciągania i brak zasłaniania kontrolek. Zostaw obecny wygląd jako domyślny.
-- [ ] Zapisz wynik odbioru 1C i przygotuj osobną zmianę.
+- [x] Zapisz wynik odbioru 1C i przygotuj osobną zmianę.
 
 ### 2A. Cofanie w slocie
 
@@ -251,5 +251,9 @@
 
 | Zadanie | Data i wersja | Wyniki testów i próby | Decyzja |
 |---|---|---|---|
-| 1A | — | — | Do rozpoczęcia |
+| 1A | 22.12.2026 · deeaf57 | 123 testy UI. Edge, skalowanie symulowane szerokością CSS. Przy 100% dla 1366, 1920, 2560 i 3440 px kolejno 4, 7, 10 i 14 kolumn. Przy 125% odpowiednio 3, 5, 7 i 11, przy 150% 4, 4, 6 i 9. Margines zewnętrzny 0 px. Brak przewijania w poziomie i przycisków poza ekranem. | Osobna zmiana do pilotażu na stanowisku z pięcioma kolumnami |
+| 1B | 22.12.2026 · 4dd3c21 | Dwa konta, drugi klient, odrzucenie obcych pól, reset, uprawnienia, tryb lokalny i odtworzenie kopii testowej SQLite 17. | Do pilotażu ze schematem 18 |
+| 1C | 22.12.2026 · dev-etap1 | Łącznie 416 testów zaliczonych, 1 pominięty. Edge z atrapami API. Sprawdzono tryby tła, kolor pod zdjęciem, wyłączenie ruchu, wylogowanie w drugiej karcie i przeciągnięcie zdjęcia między slotami przy animowanych falach. | Do oceny płynności na stanowisku |
 | 7A | 22.12.2026 · dev-etap7 | 5 testów pomocy. Zestaw WEB 306 zaliczonych, 46 podtestów, 1 pominięty (uprawnienia do dowiązań). Edge z atrapą API, operator i administrator, moduły włączone i wyłączone, odczyt ustawień z SQLite. | Do próby na stanowisku po połączeniu zmian ekranów |
+
+Zrzuty z próby 1A na fikcyjnych danych pozostają lokalnie w `pytest-temp/stage1/`. Test przeglądarkowy w `tests/test_web_backgrounds.py` wymaga Playwright i zmiennej `PICSYNCRA_TEST_BROWSER` ustawionej na `msedge` lub `chrome`. Przed wydaniem pozostają próby ręczne z listy odbioru i pilotaż. Etap 1 nie został opublikowany.

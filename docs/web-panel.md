@@ -2,6 +2,16 @@
 
 Repozytorium zawiera lokalny panel webowy dla użytkowników w tej samej sieci LAN. Panel nie zastępuje aplikacji desktopowej; zapisuje pliki do tej samej struktury `_ZDJECIA PRZEROBIONE_` i korzysta z tych samych ustawień roboczych.
 
+## Szerokość panelu i wygląd
+
+Panel wykorzystuje szerokość okna. Liczba kolumn zdjęć zależy od miejsca po odjęciu formularza i odstępów. Powiększenie strony może zmniejszyć liczbę kolumn. Przy szerokości do 920 pikseli CSS formularz i zdjęcia układają się jeden pod drugim.
+
+W górnym pasku wybierz **Moje ustawienia**. Zmiany widać od razu. **Anuluj** lub Esc przywraca zapisany wygląd. Żeby wrócić na stałe do jasnego motywu bez własnego tła, wybierz **Przywróć domyślne**, a potem **Zapisz**. Przycisk **Jasny** lub **Ciemny** od razu zapisuje zmianę motywu.
+
+Każdy operator może ustawić kolor, gradient, zorzę, fale, cząsteczki albo własny nieruchomy obraz JPG, PNG lub WEBP do 1,5 MiB, 4096 pikseli na bok i 10 megapikseli. Zapisanie innego rodzaju tła usuwa poprzedni obraz z preferencji. Intensywność dotyczy tła panelu. Powierzchnia pod zdjęciem zależy tylko od motywu. Animacje można wyłączyć. Zatrzymują się też w ukrytej karcie i przy systemowym ograniczeniu ruchu.
+
+Po zalogowaniu ustawienia zapisują się w SQLite na koncie operatora i wczytują na innych urządzeniach po otwarciu panelu. Przy pierwszym wyborze można użyć starszego motywu przeglądarki. Gdy serwer działa bez logowania, ustawienia są wspólne dla osób korzystających z tego samego profilu przeglądarki. W tym trybie serwer sprawdza przesłany obraz, a przeglądarka przechowuje go lokalnie.
+
 ## Zakres
 
 Panel pozwala użytkownikom w przeglądarce:

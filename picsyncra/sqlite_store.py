@@ -44,7 +44,7 @@ from .sqlite_connection import (
 )
 from .sqlite_coordination import database_activity
 
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 _WAL_FALLBACK_LOGGER = logging.getLogger("picsyncra.sqlite.wal")
 _WAL_FALLBACK_LOGGER.setLevel(logging.WARNING)
 _WAL_FALLBACK_LOGGER.propagate = False
@@ -1415,6 +1415,10 @@ class SqliteStore:
                     updated_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS web_preferences (
+                    user_id TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS web_users (
                     username TEXT PRIMARY KEY,
                     payload_json TEXT NOT NULL,
@@ -1728,12 +1732,14 @@ class SqliteStore:
                 )
             _migrate_web_history_created_at(conn)
             _migrate_daily_change_summary_reports(conn)
-            if previous_user_version < SCHEMA_VERSION:
+            # Version 18 only adds personal preferences. Existing v17 indexes remain valid.
+            migrate_v17_indexes = previous_user_version < 17
+            if migrate_v17_indexes:
                 _migrate_product_entry_search_keys(conn)
             self._product_search_fts_available = _initialize_product_search_fts(
                 conn,
                 rebuild=(
-                    previous_user_version < SCHEMA_VERSION
+                    migrate_v17_indexes
                     or not product_fts_table_existed
                     or not product_fts_triggers_existed
                 ),
@@ -1742,7 +1748,7 @@ class SqliteStore:
                 _initialize_product_short_search_fts(
                     conn,
                     rebuild=(
-                        previous_user_version < SCHEMA_VERSION
+                        migrate_v17_indexes
                         or not product_short_fts_table_existed
                         or not product_short_fts_triggers_existed
                     ),
@@ -1772,7 +1778,7 @@ class SqliteStore:
                 """,
                 (_OPERATIONAL_EVENT_STREAM_ORIGIN_ID,),
             )
-            if previous_user_version < SCHEMA_VERSION or not stream_table_existed:
+            if migrate_v17_indexes or not stream_table_existed:
                 conn.execute(
                     """
                     INSERT OR IGNORE INTO operational_event_stream (event_id)

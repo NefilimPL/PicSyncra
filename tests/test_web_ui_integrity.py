@@ -3753,3 +3753,12 @@ console.log(JSON.stringify({{ value: input.value, validationSource }}));
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_workspace_uses_available_width_and_stacks_on_mobile():
+    css = APP_CSS.read_text(encoding="utf-8")
+    workspace = re.search(r"\.workspace\s*\{([^}]+)", css)[1]
+    assert "max-width" not in workspace
+    assert "minmax(280px, 360px)" in workspace
+    assert "repeat(auto-fill, minmax(190px, 1fr))" in css
+    assert re.search(r"@media \(max-width: 920px\)\s*\{\s*\.workspace\s*\{\s*grid-template-columns: 1fr", css)
