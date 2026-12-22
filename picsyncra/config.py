@@ -295,6 +295,13 @@ def _normalize_processing_settings(raw_settings):
         "convert_enabled": bool(raw.get("convert_enabled", defaults.get("convert_enabled", False))),
         "target_format": target_format,
         "upload_processing_mode": upload_processing_mode,
+        "recovery_enabled": bool(raw.get("recovery_enabled", False)),
+        "recovery_days": _int_value("recovery_days", 1, 3650),
+        "recovery_mb": _int_value("recovery_mb", 1, 1048576),
+        "drafts_enabled": bool(raw.get("drafts_enabled", False)),
+        "draft_delay": _int_value("draft_delay", 1, 120),
+        "draft_days": _int_value("draft_days", 1, 365),
+        "draft_mb": _int_value("draft_mb", 1, 1048576),
         "show_timing_details": bool(
             raw.get("show_timing_details", defaults.get("show_timing_details", False))
         ),

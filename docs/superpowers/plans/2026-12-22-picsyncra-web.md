@@ -176,31 +176,31 @@
 
 **Pliki** — `+drafts.py`, `upload_staging.py`, `app.py`, `static/app.js`, `static/settings-ui.js`, `../config.py`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_drafts.py`. Dwa szkice bez EAN po restarcie odtwarzają właściwe pliki, pola, puste sloty i kolejność. Inny użytkownik nie ma dostępu.
-- [ ] Uruchom `python -m pytest -q tests/test_web_drafts.py --tb=short` przed zmianą.
-- [ ] Nadaj `draft_id` niezależny od EAN. Utrwalaj zmiany właściciela po edycji, zachowując pliki poza tymczasowym buforem. Podepnij włączenie, opóźnienie, czas przechowania i limit miejsca.
-- [ ] Powtórz testy. Sprawdź Przywróć, Później i Odrzuć, konflikt nowszej wersji, brak miejsca i sprzątanie dopiero po potwierdzonym zapisie. Szkic nie uruchamia publikacji.
-- [ ] Zapisz wynik odbioru 5A i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_drafts.py`. Dwa szkice bez EAN po restarcie odtwarzają właściwe pliki, pola, puste sloty i kolejność. Inny użytkownik nie ma dostępu.
+- [x] Uruchom `python -m pytest -q tests/test_web_drafts.py --tb=short` przed zmianą.
+- [x] Nadaj `draft_id` niezależny od EAN. Utrwalaj zmiany właściciela po edycji, zachowując pliki poza tymczasowym buforem. Podepnij włączenie, opóźnienie, czas przechowania i limit miejsca.
+- [x] Powtórz testy. Sprawdź Przywróć, Później i Odrzuć, konflikt nowszej wersji, brak miejsca i sprzątanie dopiero po potwierdzonym zapisie. Szkic nie uruchamia publikacji.
+- [x] Zapisz wynik odbioru 5A i przygotuj osobną zmianę.
 
 ### 5B. Kosz i odtwarzanie pojedyncze
 
 **Pliki** — `+recovery.py`, `../history_changes.py`, `process_queue.py`, `app.py`, `static/settings-ui.js`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_recovery.py`. Po nadpisaniu zdjęcia administrator odzyskuje poprzednią zawartość. Bez uprawnień odczyt i odtworzenie przez API zwracają 403.
-- [ ] Uruchom `python -m pytest -q tests/test_web_recovery.py --tb=short` przed zmianą.
-- [ ] Przed usunięciem lub nadpisaniem zachowaj oryginał, identyfikator operacji, produkt, slot i wersję. Sprawdź kopię przed zmianą. Dodaj limity, retencję oraz widok Kosz w historii.
-- [ ] Powtórz testy. Przetestuj pełny dysk i brak kopii. Przy włączonej ochronie zatrzymaj ryzykowną operację. Oddziel przywrócenie lokalne od ponownej synchronizacji FTP, SQL i PIM. Nie obiecuj odzyskania plików sprzed aktywacji.
-- [ ] Zapisz wynik odbioru 5B i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_recovery.py`. Po nadpisaniu zdjęcia administrator odzyskuje poprzednią zawartość. Bez uprawnień odczyt i odtworzenie przez API zwracają 403.
+- [x] Uruchom `python -m pytest -q tests/test_web_recovery.py --tb=short` przed zmianą.
+- [x] Przed usunięciem lub nadpisaniem zachowaj oryginał, identyfikator operacji, produkt, slot i wersję. Sprawdź kopię przed zmianą. Dodaj limity, retencję oraz widok Kosz w historii.
+- [x] Powtórz testy. Przetestuj pełny dysk i brak kopii. Przy włączonej ochronie zatrzymaj ryzykowną operację. Oddziel przywrócenie lokalne od ponownej synchronizacji FTP, SQL i PIM. Nie obiecuj odzyskania plików sprzed aktywacji.
+- [x] Zapisz wynik odbioru 5B i przygotuj osobną zmianę.
 
 ### 5C. Masowe odzyskiwanie
 
 **Pliki** — `recovery.py`, `process_api.py`, `static/app.js`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_recovery_batch.py`. Przy odtwarzaniu dwóch produktów nowsza zmiana jednego powoduje konflikt tylko dla niego. Drugi wraca do wybranej wersji.
-- [ ] Uruchom `python -m pytest -q tests/test_web_recovery_batch.py --tb=short` przed zmianą.
-- [ ] Pozwól administratorowi wybrać operacje, produkty albo zakres dat i użytkownika. Przygotuj podgląd konfliktów. Archiwizuj bieżący stan przed przywróceniem.
-- [ ] Powtórz testy. Zasymuluj przerwanie partii, wznowienie bez powtórzeń, raport per plik i osobny stan każdej integracji. Sprawdź odmowę dla zwykłego użytkownika.
-- [ ] Zapisz wynik odbioru 5C i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_recovery_batch.py`. Przy odtwarzaniu dwóch produktów nowsza zmiana jednego powoduje konflikt tylko dla niego. Drugi wraca do wybranej wersji.
+- [x] Uruchom `python -m pytest -q tests/test_web_recovery_batch.py --tb=short` przed zmianą.
+- [x] Pozwól administratorowi wybrać operacje, produkty albo zakres dat i użytkownika. Przygotuj podgląd konfliktów. Archiwizuj bieżący stan przed przywróceniem.
+- [x] Powtórz testy. Zasymuluj przerwanie partii, wznowienie bez powtórzeń, raport per plik i osobny stan każdej integracji. Sprawdź odmowę dla zwykłego użytkownika.
+- [x] Zapisz wynik odbioru 5C i przygotuj osobną zmianę.
 
 ### 6A. Uprawnienia katalogu
 
@@ -271,8 +271,12 @@
 | 4A | 2026-12-22 dev-etap4 | 12 testów rejestru, 17 regresji, Chrome z atrapą API | Do próby stanowiskowej |
 | 4B | 2026-12-22 dev-etap4 | 2 testy SQLite i Chrome z atrapą API, odczyt i zmiana konta | Do próby stanowiskowej |
 | 4C | 2026-12-22 dev-etap4 | Łącznie 478 testów i 46 podtestów, 1 pominięty (symlink Windows). Chrome z atrapami API | Do próby stanowiskowej |
+| 5A | 2026-12-22 dev-etap5 | Dwa szkice bez EAN, restart, konflikt, sesja, limit i zapis w kolejce. Chrome — Enter, przeciąganie, Przywróć, Później i Odrzuć | Do próby z 2A |
+| 5B | 2026-12-22 dev-etap5 | Nadpisanie, usunięcie, brak miejsca, uszkodzona kopia, retencja, uprawnienia i katalog połączony | Do pilotażu |
+| 5C | 2026-12-22 dev-etap5 | Konflikt jednego z dwóch produktów, wznowienie i zmiana roli. Chrome — odtworzenie dwóch plików | Do pilotażu |
 | 7A | 22.12.2026 · dev-etap7 | 5 testów pomocy. Zestaw WEB 306 zaliczonych, 46 podtestów, 1 pominięty (uprawnienia do dowiązań). Edge z atrapą API, operator i administrator, moduły włączone i wyłączone, odczyt ustawień z SQLite. | Do próby na stanowisku po połączeniu zmian ekranów |
 
 Zrzuty z próby 1A na fikcyjnych danych pozostają lokalnie w `pytest-temp/stage1/`. Test przeglądarkowy w `tests/test_web_backgrounds.py` wymaga Playwright i zmiennej `PICSYNCRA_TEST_BROWSER` ustawionej na `msedge` lub `chrome`. Przed wydaniem pozostają próby ręczne z listy odbioru i pilotaż. Etap 1 nie został opublikowany.
 Próba 3A–3D w Edge z atrapami objęła również Enter w nazwie i kolorze, upuszczenie pliku i PODOBNE. Pilotaż na rzeczywistym stanowisku z kontami administratora i operatora oraz restartem serwera pozostaje do wykonania przed udostępnieniem zespołowi.
 Weryfikacja etapu 3 objęła 379 zaliczonych testów i 1 pominięty z powodu uprawnień do dowiązań w Windows. Pełny przebieg repozytorium dał 2282 zaliczone, 3 pominięte i 4 błędy. Po potwierdzeniu, że zmieniły się wyłącznie trzy trasy etapu 3, zaktualizowano wzorzec API i powtórzono testy granic modułów (4 zaliczone). Oba testy pakowania chardet przeszły osobno. Test wyniku procesu OCR nadal nie otrzymał zdarzenia w limicie czasu.
+Etap 5 — zestaw odbiorowy wraz z testami konfiguracji i etapu 5 dał 328 zaliczonych testów i 46 podtestów. Windows pominął test linku symbolicznego z powodu braku uprawnień. Próba w Chrome na danych testowych z atrapami integracji. Zapis lokalny bez EAN i odmowa PIM sprawdzone osobno. Obie funkcje domyślnie wyłączone. Przed udostępnieniem zespołowi pozostają próba po połączeniu z etapem 2A i pilotaż na stanowisku operatora.

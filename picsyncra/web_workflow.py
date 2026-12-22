@@ -427,6 +427,7 @@ def process_web_uploads(
     options: WebProcessingOptions | None = None,
     allow_empty: bool = False,
     field_settings=None,
+    before_replace=None,
 ) -> WebProcessingResult:
     """Save uploaded slot files into the product folder tree."""
 
@@ -530,6 +531,9 @@ def process_web_uploads(
                     content_fit=content_fit,
                 )
             )
+        if before_replace:
+            prefixes = {item.path: item.prefix for item in saved_files}
+            before_replace([(prefixes[target], target, source) for source, target in staged_outputs])
         for staged_path, target_path in staged_outputs:
             os.replace(staged_path, target_path)
 

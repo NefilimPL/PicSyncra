@@ -221,3 +221,15 @@ Wybierz „Sprawdź FTP” lub „Sprawdź SQL”. Po weryfikacji możesz ponowi
 - FTP sprawdza aktualny katalog na serwerze. Wysyła tylko brakujące pliki bez potwierdzonego sukcesu. Istniejące pliki, w tym potencjalnie niepełne, wymagają sprawdzenia przez operatora. Błąd odczytu katalogu uniemożliwia ponowienie.
 - SQL można ponowić dla zdjęć, gdy błąd wystąpił przed pierwszą próbą zapisu. Panel nie powtarza usuwania ani poleceń o nieznanym wyniku.
 - Zmiana produktu, zdjęcia, konfiguracji celu lub uprawnień może uniemożliwić ponowienie. Dwukrotne zgłoszenie tego samego etapu wskazuje jedno zadanie. Po restarcie panel wznawia oczekujące ponowienia. Jeśli wysyłka już się rozpoczęła, informuje o niepewnym wyniku i nie wysyła automatycznie po raz drugi.
+
+### Wersje robocze WEB
+
+Administrator włącza szkice w ustawieniach przetwarzania. Domyślne opóźnienie wynosi 3 s, czas przechowania 14 dni, a wspólny limit 2048 MiB. Poczekaj na komunikat „Szkic zapisany” przed zamknięciem okna. Przesyłane zdjęcia trafią do szkicu po zakończeniu przesyłania. Szkic nie uruchamia publikacji.
+
+Po zalogowaniu wybierz Przywróć, Później lub Odrzuć. Przycisk Szkice otwiera listę ponownie. Konflikt wersji pozostawia kopię. Udane zadanie bez ostrzeżeń usuwa jedynie przesłaną wersję. Wyłączenie funkcji zachowuje dane. Przy ponownym włączeniu obowiązuje okres przechowania. Przy wykonywaniu kopii zapasowej uwzględnij też web-continuity.sqlite w katalogu danych przy zatrzymanym serwerze.
+
+### Kosz w historii zmian
+
+Administrator włącza ochronę w przetwarzaniu i ustawia retencję oraz limit (domyślnie 30 dni i 10 240 MiB). Przy braku miejsca na kopię zapis zostaje zatrzymany. Kosz obejmuje pliki lokalne zmienione przez WEB od włączenia ochrony. Nie obejmuje archiwalnych operacji ani zdjęć dostępnych wyłącznie na FTP. Opcja Przywróć lokalnie zachowuje bieżący plik w koszu i nie uruchamia synchronizacji. Sprawdź zdjęcie przed osobną synchronizacją produktu.
+
+W koszu zaznacz kopie ręcznie albo odfiltruj identyfikator produktu, operację, użytkownika lub zakres dat i wybierz Zaznacz widoczne. Wybierz po jednej wersji każdego pliku. Podgląd konfliktów zapisuje listę bez zmiany zdjęć. Wznów ją w sekcji Raporty i wznawianie. Zamknięcie okna zatrzymuje partię po bieżącym pliku. Konflikty pozostawiają nowszą wersję bez zmian. Raporty są przechowywane przez czas ustawiony dla kosza.

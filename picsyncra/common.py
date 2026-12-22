@@ -292,6 +292,13 @@ DEFAULT_CONFIG.setdefault(
         "convert_enabled": False,
         "target_format": "PNG",
         "upload_processing_mode": "save",
+        "drafts_enabled": False,
+        "draft_delay": 3,
+        "draft_days": 14,
+        "draft_mb": 2048,
+        "recovery_enabled": False,
+        "recovery_days": 30,
+        "recovery_mb": 10240,
         "show_timing_details": False,
     },
 )

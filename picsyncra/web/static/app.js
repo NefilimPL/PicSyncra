@@ -6889,6 +6889,7 @@ async function refreshEditing() {
 
 function fillForm(entry, options = {}) {
   globalThis.slotUndo?.clear();
+  globalThis.webDrafts?.reset();
   state.suppressAutoSearch = true;
   state.loadedEntryOriginal = { ...entry };
   if (state.security?.editing_mode || state.editingActive) refreshEditing();
@@ -6997,6 +6998,8 @@ async function loadBootstrap(options = {}) {
   applyProductFieldLabels();
   renderEntrySelect();
   renderSlots(payload.slots || []);
+  globalThis.webDrafts?.start();
+  globalThis.setupRecovery?.();
   renderListEditor();
   updateRuntimeMetrics();
   refreshRuntimeDetailViews();
@@ -7898,6 +7901,8 @@ function settingsSaveButton(form, buildPayload) {
       state.defaultSlotFit = Boolean(state.settings.auto_content_fit);
       state.ftpEnabled = state.settings.ftp?.enabled !== false;
       state.processing = state.settings.processing || state.processing || {};
+      globalThis.webDrafts?.start();
+      globalThis.setupRecovery?.();
       state.security = state.settings.security || state.security || {};
       state.productFields = state.settings.product_fields || state.productFields || {};
       rerenderPanelTimestampViews();
@@ -12513,6 +12518,7 @@ for (const name of Object.keys(fieldListKey)) {
 }
 
 function handleProductSubmitError(error) {
+  globalThis.webDrafts?.resume();
   stopProcessStatusTicker();
   showError(error);
   setBusy(false, "");
@@ -12555,6 +12561,7 @@ async function submitProductForm() {
     );
     const changedPrefixes = pendingChangedSlotPrefixes();
     const data = new FormData(productForm);
+    await globalThis.webDrafts?.attach(data);
     for (const slot of state.slots || []) {
       data.delete(`slot_${slot.prefix}`);
     }
@@ -12630,6 +12637,7 @@ productForm.addEventListener("submit", (event) => {
 
 function resetCurrentDraft({ clearOutput = true, status = "" } = {}) {
   globalThis.slotUndo?.clear();
+  globalThis.webDrafts?.reset();
   state.photoLoadRequestId += 1;
   productForm.reset();
   productForm.elements.product_id.value = "";

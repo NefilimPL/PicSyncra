@@ -236,6 +236,8 @@ except Exception:  # pragma: no cover
     ImageOps = None
 
 
+from . import drafts, recovery
+
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 BROWSER_EXTENSION_DIR = Path(__file__).resolve().parents[1] / "browser_extension"
 SESSION_COOKIE = "picsyncra_web_session"
@@ -1649,6 +1651,7 @@ def _path_from_file_token(token: str, *, require_exists: bool = True) -> str:
             status_code=403,
             detail="Token pliku wygasl. Odswiez liste zdjec i sprobuj ponownie.",
         )
+    drafts.check_access(sys.modules[__name__], path)
     if require_exists and not os.path.isfile(path):
         raise HTTPException(status_code=404, detail="Nie znaleziono pliku.")
     return path
@@ -3549,40 +3552,49 @@ def _process_upload_snapshot(
         stage_started = time.perf_counter()
         mark(34, "Przetwarzanie plikow", current_key="local_files", current_label="Zapis/przetwarzanie plikow lokalnych")
         check_cancelled()
-        result = process_web_uploads(
-            base_output_dir=settings.l,
-            form=product,
-            uploaded_slots=uploaded_slots,
-            options=processing_options_from_config(config.CONFIG),
-            allow_empty=True,
-            field_settings=field_settings,
-        )
-        delete_prefixes = {item["prefix"] for item in delete_requests}
-        for saved in result.saved_files:
-            if saved.prefix not in explicit_slot_prefixes or saved.prefix in delete_prefixes:
-                continue
-            previous = existing_by_prefix.get(saved.prefix, {})
-            if previous.get("path"):
-                delete_requests.append({
-                    "prefix": saved.prefix,
-                    "label": saved.label,
-                    "local_path": previous["path"],
-                    "ftp_filename": "",
-                    "sql": False,
-                })
-        timings.append(
-            _timing_item(
-                "local_files",
-                "Zapis/przetwarzanie plikow lokalnych",
-                stage_started,
-                saved=len(result.saved_files),
+        with recovery.local_changes:
+            drafts.check_version(sys.modules[__name__], form)
+            protection = {}
+            if _processing_settings().get("recovery_enabled"):
+                protection["before_replace"] = recovery.protector(
+                    sys.modules[__name__], job_id, username, product.product_id,
+                    delete_requests, existing_by_prefix, explicit_slot_prefixes,
+                )
+            result = process_web_uploads(
+                base_output_dir=settings.l,
+                form=product,
+                uploaded_slots=uploaded_slots,
+                options=processing_options_from_config(config.CONFIG),
+                allow_empty=True,
+                **protection,
+                field_settings=field_settings,
             )
-        )
-        stage_started = time.perf_counter()
-        mark(60, "Usuwanie lokalne", current_key="local_delete", current_label="Usuwanie lokalne")
-        check_cancelled()
-        saved_paths = {os.path.abspath(item.path) for item in result.saved_files}
-        local_delete_result = _delete_local_files(delete_requests, saved_paths)
+            delete_prefixes = {item["prefix"] for item in delete_requests}
+            for saved in result.saved_files:
+                if saved.prefix not in explicit_slot_prefixes or saved.prefix in delete_prefixes:
+                    continue
+                previous = existing_by_prefix.get(saved.prefix, {})
+                if previous.get("path"):
+                    delete_requests.append({
+                        "prefix": saved.prefix,
+                        "label": saved.label,
+                        "local_path": previous["path"],
+                        "ftp_filename": "",
+                        "sql": False,
+                    })
+            timings.append(
+                _timing_item(
+                    "local_files",
+                    "Zapis/przetwarzanie plikow lokalnych",
+                    stage_started,
+                    saved=len(result.saved_files),
+                )
+            )
+            stage_started = time.perf_counter()
+            mark(60, "Usuwanie lokalne", current_key="local_delete", current_label="Usuwanie lokalne")
+            check_cancelled()
+            saved_paths = {os.path.abspath(item.path) for item in result.saved_files}
+            local_delete_result = _delete_local_files(delete_requests, saved_paths)
         timings.append(
             _timing_item(
                 "local_delete",
@@ -3977,6 +3989,9 @@ async def _stage_process_form(request: Request) -> _ProcessFormSnapshot:
             if errors:
                 raise HTTPException(status_code=400, detail=" ".join(errors))
             snapshot = await _materialize_process_form(form, temp_dir)
+            snapshot.fields.pop("_draft_owner", None)
+            if snapshot.get("draft_revision") and _processing_settings().get("drafts_enabled"):
+                snapshot.fields["_draft_owner"] = drafts.owner(_current_user_payload(request))
     except Exception:
         _cleanup_process_job_directory(temp_dir)
         raise
@@ -4435,6 +4450,16 @@ def _run_process_job(
                 durable_job = dict(job)
             _cleanup_process_job_directory(staging_dir)
             _persist_process_job_snapshot(durable_job, force=True, forget=True)
+            if (
+                not warning_messages
+                and isinstance(form, _ProcessFormSnapshot)
+                and form.fields.get("_draft_owner")
+            ):
+                try:
+                    drafts.completed(settings.AC, form)
+                except Exception:
+                    import logging
+                    logging.exception("Nie udało się usunąć zapisanego szkicu")
             _emit_process_completed(durable_job, payload, warning_messages)
         except _ProcessJobCancelled:
             with _PROCESS_JOBS_LOCK:
@@ -5384,6 +5409,8 @@ def create_app() -> FastAPI:
     """Create the LAN web backend."""
 
     app = FastAPI(title="PicSyncra Web", version=get_app_version())
+    drafts.register(app, sys.modules[__name__])
+    recovery.register(app, sys.modules[__name__])
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     runtime_status_service = RuntimeStatusService(
         health_provider=lambda: _health_payload(),
@@ -5564,7 +5591,14 @@ def create_app() -> FastAPI:
             _validate_mutating_request(request)
         except HTTPException as exc:
             return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
-        return await call_next(request)
+        context = drafts.active_request.set(request)
+        try:
+            response = await call_next(request)
+            if request.url.path.startswith(("/api/drafts", "/api/recovery")):
+                response.headers["Cache-Control"] = "no-store"
+            return response
+        finally:
+            drafts.active_request.reset(context)
 
     @app.middleware("http")
     async def _guard_rate_limits(request: Request, call_next):
@@ -6750,7 +6784,7 @@ def create_app() -> FastAPI:
     def file_preview(request: Request, token: str) -> FileResponse:
         _require_user(request)
         path = _path_from_file_token(token)
-        return FileResponse(path, headers={"Cache-Control": "private, max-age=300"})
+        return FileResponse(path, headers={"Cache-Control": "no-store" if _is_upload_cache_path(path) else "private, max-age=300"})
 
     @app.get("/api/thumbnail")
     def file_thumbnail(
@@ -6771,7 +6805,7 @@ def create_app() -> FastAPI:
         return Response(
             content=content,
             media_type="image/jpeg",
-            headers={"Cache-Control": "private, max-age=900"},
+            headers={"Cache-Control": "no-store" if _is_upload_cache_path(path) else "private, max-age=900"},
         )
 
     @app.post("/api/lists/{list_key}")

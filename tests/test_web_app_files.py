@@ -615,7 +615,12 @@ def test_cancel_process_endpoint_cleans_waiting_job(tmp_path, monkeypatch) -> No
 
 @pytest.mark.skipif(Image is None, reason="Pillow unavailable")
 @pytest.mark.parametrize("linked_output", [False, True], ids=["direct", "linked-output"])
-def test_queued_slot_shift_replaces_local_and_ftp_photos(tmp_path, monkeypatch, linked_output):
+@pytest.mark.parametrize("protected", [False, True])
+def test_queued_slot_shift_replaces_local_and_ftp_photos(tmp_path, monkeypatch, linked_output, protected):
+    monkeypatch.setattr(web_app.settings, "AC", str(tmp_path))
+    monkeypatch.setattr(web_app, "_processing_settings", lambda: {
+        "recovery_enabled": protected, "recovery_days": 30, "recovery_mb": 10,
+    })
     output = tmp_path / "output"
     product = web_app.WebProductForm("Maggiore", "komoda", "MA03", "bialy", ean="5901234567890")
     uploads = []
@@ -697,6 +702,14 @@ def test_queued_slot_shift_replaces_local_and_ftp_photos(tmp_path, monkeypatch, 
 
     result = web_app._process_upload_snapshot(username="operator", cache_scope="scope", form=form)
 
+    if protected:
+        from picsyncra.sqlite_store import continuity_db
+        with continuity_db(tmp_path) as db:
+            rows = db.execute("SELECT slot,content FROM archive").fetchall()
+            assert len(rows) == 4
+            for slot, data in rows:
+                with Image.open(io.BytesIO(data)) as original:
+                    assert original.getpixel((0, 0)) == colors[slot]
     assert result["local_delete"]["deleted"] == 1, result["local_delete"]
     assert result["ftp"]["uploaded"] == 3
     ftp_slots = {item["slot"]: item for item in result["ftp"]["slot_results"]}
