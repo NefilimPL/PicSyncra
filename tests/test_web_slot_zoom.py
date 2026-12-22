@@ -1,6 +1,36 @@
 from test_web_slot_undo import panel
 
 
+def test_slot_source_buttons_fit_below_filename(panel):
+    panel.evaluate("""() => {
+      state.loadedPhotos.set("01", {local:true, token:"A", ftp:true, ftp_filename:"a.png",
+        sql:true, sql_value:"a.png", filename:"a.png"});
+      renderSlots();
+    }""")
+    buttons = panel.locator('[data-slot-prefix="01"] button.slot-badge')
+    assert buttons.count() == 3
+    assert buttons.evaluate_all("""buttons => buttons.every(button => {
+      const area = button.closest(".slot-meta").getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      return bounds.height >= 24 && bounds.height <= 28 &&
+        bounds.left >= area.left + 2 && bounds.bottom <= area.bottom - 2;
+    })""")
+
+
+def test_zoom_cancel_discards_changes(panel):
+    panel.evaluate("personalPreferences.load(false)")
+    assert not panel.locator(".slots-section #slotZoomEnabled").count()
+    panel.click("#preferencesButton")
+    assert panel.is_disabled("#slotZoomDelay")
+    panel.check("#slotZoomEnabled")
+    panel.select_option("#slotZoomScale", "4")
+    panel.click("#preferencesCancel")
+    panel.click("#preferencesButton")
+    assert not panel.is_checked("#slotZoomEnabled")
+    assert panel.is_disabled("#slotZoomScale")
+    assert panel.input_value("#slotZoomScale") == "2"
+
+
 def test_zoom_discards_late_preview_and_clamps_to_viewport(panel):
     panel.evaluate("""() => {
       state.loadedPhotos.set("01",{ftp:true, ftp_filename:"a.png",is_image:true});
@@ -21,8 +51,11 @@ def test_zoom_discards_late_preview_and_clamps_to_viewport(panel):
     panel.wait_for_timeout(600)
     assert panel.evaluate("requests") == 0
     assert panel.locator("#slotZoomEnabled").count() == 1
+    panel.evaluate("personalPreferences.load(false)")
+    panel.click("#preferencesButton", timeout=2500)
     panel.locator("#slotZoomEnabled").check()
     panel.select_option("#slotZoomDelay", "150")
+    panel.click("#preferencesForm [type=submit]")
     a.hover()
     assert panel.evaluate("requests") == 0
     for _ in range(5):
@@ -51,8 +84,11 @@ def test_zoom_discards_late_preview_and_clamps_to_viewport(panel):
 
 def test_zoom_keeps_accounts_separate_after_reload(panel):
     panel.evaluate('state.currentUser={id:"operator",role:"operator"};renderSlots()')
+    panel.evaluate("personalPreferences.load(false)")
+    panel.click("#preferencesButton", timeout=2500)
     panel.locator("#slotZoomEnabled").check()
     panel.select_option("#slotZoomScale", "4")
+    panel.click("#preferencesForm [type=submit]")
     panel.evaluate('state.currentUser={id:"admin",role:"admin"};renderSlots()')
     assert not panel.is_checked("#slotZoomEnabled")
     panel.reload()

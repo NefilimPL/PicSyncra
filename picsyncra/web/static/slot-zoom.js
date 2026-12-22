@@ -3,6 +3,7 @@ globalThis.slotZoom = (() => {
   const delay = document.querySelector("#slotZoomDelay");
   const scale = document.querySelector("#slotZoomScale");
   let key;
+  let saved;
   let active;
 
   function cancel(prefix) {
@@ -20,24 +21,37 @@ globalThis.slotZoom = (() => {
     const next = "picsyncra-zoom:" + (owner ? "user:" + (owner.id || owner.username) : "guest");
     if (key === next) return;
     key = next;
-    let saved;
+    saved = null;
     try {
       saved = JSON.parse(localStorage.getItem(key));
     } catch { /* Storage may be disabled. */ }
-    enabled.checked = saved?.enabled === true;
-    delay.value = ["150","400","800"].includes(saved?.delay) ? saved.delay : "400";
-    scale.value = ["2","3","4"].includes(saved?.scale) ? saved.scale : "2";
-    delay.disabled = scale.disabled = !enabled.checked;
+    restore();
+    saved = readControls();
   }
 
-  for (const field of [enabled, delay, scale]) {
-    field.addEventListener("change", () => {
-      cancel();
-      delay.disabled = scale.disabled = !enabled.checked;
-      try {
-        localStorage.setItem(key, JSON.stringify({enabled: enabled.checked, delay: delay.value, scale: scale.value}));
-      } catch { /* Keep the controls usable for this session. */ }
-    });
+  function restore(values = saved) {
+    enabled.checked = values?.enabled === true;
+    delay.value = ["150","400","800"].includes(values?.delay) ? values.delay : "400";
+    scale.value = ["2","3","4"].includes(values?.scale) ? values.scale : "2";
+    syncDisabled();
+  }
+
+  function syncDisabled() {
+    delay.disabled = scale.disabled = enabled.disabled || !enabled.checked;
+  }
+
+  enabled.addEventListener("change", syncDisabled);
+
+  function readControls() {
+    return {enabled: enabled.checked, delay: delay.value, scale: scale.value};
+  }
+
+  function save() {
+    cancel();
+    saved = readControls();
+    try {
+      localStorage.setItem(key, JSON.stringify(saved));
+    } catch { /* Keep the controls usable for this session. */ }
   }
 
   async function sourceUrl({prefix, controller}) {
@@ -69,7 +83,7 @@ globalThis.slotZoom = (() => {
 
   function schedule(job) {
     clearTimeout(job.timer);
-    job.timer = setTimeout(() => show(job), Number(delay.value));
+    job.timer = setTimeout(() => show(job), Number(saved.delay));
   }
 
   async function show(job) {
@@ -81,8 +95,8 @@ globalThis.slotZoom = (() => {
       await job.image.decode();
       if (active !== job || !job.preview.isConnected) return;
       const rect = job.preview.getBoundingClientRect();
-      job.image.width = Math.floor(Math.min(rect.width * scale.value, innerWidth - 8));
-      job.image.height = Math.floor(Math.min(rect.height * scale.value, innerHeight - 8));
+      job.image.width = Math.floor(Math.min(rect.width * saved.scale, innerWidth - 8));
+      job.image.height = Math.floor(Math.min(rect.height * saved.scale, innerHeight - 8));
       document.body.append(job.image);
       position(job);
     } catch {
@@ -93,7 +107,7 @@ globalThis.slotZoom = (() => {
   function bind(preview, prefix) {
     preview.addEventListener("mouseenter", event => {
       cancel();
-      if (!enabled.checked || event.buttons || state.draggedSlotPrefix) return;
+      if (!saved?.enabled || event.buttons || state.draggedSlotPrefix) return;
       const image = new Image();
       image.className = "slot-zoom-lens";
       image.alt = "";
@@ -114,5 +128,5 @@ globalThis.slotZoom = (() => {
   for (const type of ["dragstart", "dragover", "scroll", "resize", "blur"]) {
     window.addEventListener(type, () => cancel(), true);
   }
-  return {bind, cancel, configure};
+  return {bind, cancel, configure, restore, save, syncDisabled};
 })();

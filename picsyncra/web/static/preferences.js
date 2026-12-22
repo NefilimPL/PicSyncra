@@ -13,6 +13,9 @@ window.PicSyncra.setupPreferences = ({ requestJson, showError, themeToggleButton
   const fields = form.elements;
   const errorText = document.querySelector("#preferencesError");
   let picture = "";
+  let switching = false;
+  let configurationLoaded = false;
+  const configuration = document.querySelector("#settingsView");
 
   function display(values) {
     render(values.theme);
@@ -24,16 +27,21 @@ window.PicSyncra.setupPreferences = ({ requestJson, showError, themeToggleButton
   let owner = null;
   const sessions = window.BroadcastChannel ? new BroadcastChannel("picsyncra-session") : null;
   sessions?.addEventListener("message", event => {
-    if (authenticated && event.data !== owner) clear();
+    if (authenticated && event.data !== owner) {
+      configuration.classList.remove("active");
+      clear();
+    }
   });
 
   function busy(value) {
     openButton.disabled = themeToggleButton.disabled = value;
     form.querySelectorAll("button, select, input").forEach(control => control.disabled = value);
+    slotZoom.syncDisabled();
   }
 
   function clear() {
     generation++;
+    configurationLoaded = switching = false;
     dialog.close();
     busy(true);
     saved = defaults;
@@ -46,9 +54,19 @@ window.PicSyncra.setupPreferences = ({ requestJson, showError, themeToggleButton
     authenticated = Boolean(authEnabled);
     owner = authenticated ? userId : null;
     sessions?.postMessage(owner);
-    const values = authenticated
-      ? await requestJson(endpoint)
-      : JSON.parse(localStorage.getItem(localKey) || "{}");
+    let values;
+    try {
+      values = authenticated
+        ? await requestJson(endpoint)
+        : JSON.parse(localStorage.getItem(localKey) || "{}");
+    } catch (error) {
+      if (current !== generation) return;
+      openButton.disabled = false;
+      document.querySelector("#preferencesCancel").disabled = false;
+      form.querySelector('[data-modal="settings"]').disabled = false;
+      errorText.textContent = error.message;
+      return;
+    }
     if (current !== generation) return;
     const { configured, ...preferences } = values;
     saved = { ...defaults, ...preferences };
@@ -60,7 +78,7 @@ window.PicSyncra.setupPreferences = ({ requestJson, showError, themeToggleButton
     busy(false);
   }
 
-  async function save(values) {
+  async function save(values, saveZoom = false) {
     const current = generation;
     busy(true);
     try {
@@ -75,6 +93,7 @@ window.PicSyncra.setupPreferences = ({ requestJson, showError, themeToggleButton
         localStorage.setItem(localKey, JSON.stringify({ ...values, configured: true }));
       }
       if (current !== generation) return;
+      if (saveZoom) slotZoom.save();
       saved = values;
       legacy.hidden = true;
       display(saved);
@@ -115,7 +134,23 @@ window.PicSyncra.setupPreferences = ({ requestJson, showError, themeToggleButton
   }
 
   openButton.onclick = () => {
-    fill(saved);
+    configurationLoaded = false;
+    slotZoom.configure();
+    slotZoom.restore();
+    if (!themeToggleButton.disabled) fill(saved);
+    dialog.showModal();
+  };
+  function showConfiguration() {
+    switching = true;
+    dialog.close();
+    const needsLoad = !configurationLoaded;
+    configurationLoaded = true;
+    return needsLoad;
+  }
+  document.querySelector("#showPersonalSettings").onclick = () => {
+    configuration.classList.remove("active");
+    switching = false;
+    preview();
     dialog.showModal();
   };
   legacy.onclick = () => {
@@ -144,6 +179,7 @@ window.PicSyncra.setupPreferences = ({ requestJson, showError, themeToggleButton
   };
   form.onreset = event => {
     event.preventDefault();
+    slotZoom.restore({});
     fill(defaults);
   };
   form.onsubmit = event => {
@@ -152,10 +188,14 @@ window.PicSyncra.setupPreferences = ({ requestJson, showError, themeToggleButton
       errorText.textContent = "Wybierz obraz tła.";
       return;
     }
-    save(readForm()).catch(error => { errorText.textContent = error.message; });
+    save(readForm(), true).catch(error => { errorText.textContent = error.message; });
   };
   document.querySelector("#preferencesCancel").onclick = () => dialog.close();
-  dialog.onclose = () => display(saved);
+  dialog.onclose = () => {
+    if (dialog.open) return;
+    if (!switching) slotZoom.restore();
+    display(saved);
+  };
   themeToggleButton.onclick = () => save({
     ...saved, theme: saved.theme === "dark" ? "light" : "dark",
   }).catch(showError);
@@ -163,8 +203,9 @@ window.PicSyncra.setupPreferences = ({ requestJson, showError, themeToggleButton
     if (event.persisted) window.location.reload();
   });
   function logout() {
+    configuration.classList.remove("active");
     clear();
     sessions?.postMessage(null);
   }
-  return { load, logout };
+  return { load, logout, showConfiguration };
 };

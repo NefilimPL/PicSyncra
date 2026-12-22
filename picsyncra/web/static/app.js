@@ -741,7 +741,7 @@ function openModal(name) {
   document.querySelector(`#${name}View`)?.classList.add("active");
   document.querySelector(`#${name}Modal`)?.classList.add("active");
   setActiveModalNav(name);
-  if (name === "settings") {
+  if (name === "settings" && personalPreferences.showConfiguration()) {
     loadSettings().catch((error) => {
       settingsStatus.textContent = error.message;
     });

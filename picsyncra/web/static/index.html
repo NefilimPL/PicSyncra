@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PicSyncra Web</title>
-    <link rel="stylesheet" href="/static/app.css?v=20261222-web-css">
+    <link rel="stylesheet" href="/static/app.css?v=20261222-settings-css">
     <link rel="stylesheet" href="/static/help.css?v=20261222-help">
     <link rel="stylesheet" href="/static/catalog.css?v=20261222">
   </head>
@@ -73,17 +73,20 @@
         <button type="button" class="nav-button" data-modal="history">Historia</button>
         <button type="button" class="nav-button admin-only" data-modal="logs" hidden>Logi</button>
         <button type="button" class="nav-button" data-modal="lists">Listy</button>
-        <button type="button" class="nav-button admin-only" data-modal="settings" hidden>Ustawienia</button>
+        <button id="preferencesButton" type="button" class="nav-button" disabled>Ustawienia</button>
         <button id="helpButton" type="button" class="nav-button" hidden>Pomoc</button>
         <button id="themeToggleButton" type="button" class="nav-button" disabled>Ciemny</button>
-        <button id="preferencesButton" type="button" class="nav-button" disabled>Moje ustawienia</button>
       </nav>
       <button id="logoutButton" type="button" class="ghost-button">Wyloguj</button>
     </header>
 
     <dialog id="preferencesDialog" aria-labelledby="preferencesTitle">
       <form id="preferencesForm">
-        <h2 id="preferencesTitle">Moje ustawienia</h2>
+        <h2 id="preferencesTitle">Ustawienia</h2>
+        <div class="settings-switch admin-only" hidden>
+          <span aria-current="page">Osobiste</span>
+          <button type="button" data-modal="settings">Konfiguracja aplikacji</button>
+        </div>
         <label>Motyw
           <select name="theme"><option value="light">Jasny</option><option value="dark">Ciemny</option></select>
         </label>
@@ -107,6 +110,25 @@
         <label hidden>Intensywność <input type="range" name="intensity" min="0" max="100"></label>
         <label hidden><input type="checkbox" name="motion"> Animuj, jeśli system zezwala na ruch</label>
         <p id="preferencesScope"></p>
+        <fieldset class="slot-zoom-options">
+          <legend>Lupa zdjęć</legend>
+          <label><input id="slotZoomEnabled" type="checkbox"> Powiększaj po najechaniu na zdjęcie</label>
+          <label>Opóźnienie
+            <select id="slotZoomDelay" disabled>
+              <option value="150">150 ms</option>
+              <option value="400" selected>400 ms</option>
+              <option value="800">800 ms</option>
+            </select>
+          </label>
+          <label>Powiększenie
+            <select id="slotZoomScale" disabled>
+              <option value="2">2×</option>
+              <option value="3">3×</option>
+              <option value="4">4×</option>
+            </select>
+          </label>
+          <small>Ustawienia lupy są zapisywane w tej przeglądarce.</small>
+        </fieldset>
         <strong id="preferencesError" role="alert"></strong>
         <div class="form-actions">
           <button type="submit">Zapisz</button>
@@ -202,21 +224,8 @@
 
       <section class="slots-section" aria-labelledby="slotsTitle">
         <div class="section-heading">
-          <h2 id="slotsTitle">Sloty zdjec</h2>
+          <h2 id="slotsTitle">Sloty zdjęć</h2>
           <div class="heading-actions subtle-metrics">
-            <div class="slot-zoom-options">
-              <label><input id="slotZoomEnabled" type="checkbox"> Lupa</label>
-              <select id="slotZoomDelay" aria-label="Opóźnienie lupy" disabled>
-                <option value="150">150 ms</option>
-                <option value="400" selected>400 ms</option>
-                <option value="800">800 ms</option>
-              </select>
-              <select id="slotZoomScale" aria-label="Powiększenie lupy" disabled>
-                <option value="2">2×</option>
-                <option value="3">3×</option>
-                <option value="4">4×</option>
-              </select>
-            </div>
             <span id="slotCount"></span>
             <span id="fileIndexInfo"></span>
             <span id="latencyInfo"></span>
@@ -524,6 +533,10 @@
             <span id="settingsStatus"></span>
             <button type="button" class="ghost-button modal-close" data-close-modal>Zamknij</button>
           </div>
+        </div>
+        <div class="settings-switch admin-only" hidden>
+          <button type="button" id="showPersonalSettings">Osobiste</button>
+          <span aria-current="page">Konfiguracja aplikacji</span>
         </div>
         <div class="settings-tabs">
           <button type="button" class="settings-tab active" data-settings-tab="app">Aplikacja</button>
@@ -884,14 +897,14 @@
     <script src="/static/installation-updates.js?v=20261005-module-updates1"></script>
     <script src="/static/module-updates-panel.js?v=20261012-module-authorization1"></script>
     <script src="/static/variants.js?v=20261222-variants"></script>
-    <script src="/static/help.js?v=20261222-help"></script>
-    <script src="/static/slot-zoom.js?v=20261222"></script>
+    <script src="/static/help.js?v=20261222-settings"></script>
+    <script src="/static/slot-zoom.js?v=20261222-settings"></script>
     <script src="/static/slot-undo.js?v=20261222"></script>
-    <script src="/static/slot-ui.js?v=20261222-web-js"></script>
-    <script src="/static/settings-ui.js?v=20261222-web-js"></script>
+    <script src="/static/slot-ui.js?v=20261222-settings-js"></script>
+    <script src="/static/settings-ui.js?v=20261222-settings-js"></script>
     <script src="/static/ocr-tester-ui.js?v=20261204-slot-ocr"></script>
     <script src="/static/backgrounds.js?v=20261222-effects"></script>
-    <script src="/static/preferences.js?v=20261222-effects"></script>
+    <script src="/static/preferences.js?v=20261222-settings"></script>
     <dialog id="recoveryDialog" aria-label="Kosz zdjęć lokalnych"></dialog>
     <dialog id="draftDialog" aria-label="Moje szkice"></dialog>
     <script src="/static/recovery.js?v=20261222"></script>
@@ -926,6 +939,6 @@
       </footer>
     </dialog>
     <script src="/static/catalog.js?v=20261222"></script>
-    <script src="/static/app.js?v=20261222-web-js"></script>
+    <script src="/static/app.js?v=20261222-settings-js"></script>
   </body>
 </html>

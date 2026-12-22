@@ -1,4 +1,5 @@
 from PIL import Image
+from test_web_slot_undo import panel
 
 from picsyncra.web.photo_checks import check_photos
 
@@ -18,6 +19,26 @@ def test_read_error(tmp_path):
     path = tmp_path / "broken.jpg"
     path.write_bytes(b"bad")
     assert "odczytać" in check_photos({"01": path}, {"slots": {"01": {"width": 10}}})["01"][0]
+
+
+def test_duplicate_pairs_share_one_compact_warning(panel):
+    panel.evaluate("""async () => {
+      state.settings.photo_checks = {duplicates:true};
+      for (const prefix of ["01","02","03"]) state.files.set(prefix, {token:prefix});
+      requestJson = async () => Object.fromEntries(["01","02","03"].map(prefix =>
+        [prefix, ["01","02","03"].filter(other => other !== prefix).map(other => ({other,label:"Duplikat"}))]));
+      await refreshPhotoChecks();
+    }""")
+    first = panel.locator('[data-slot-prefix="01"]')
+    assert first.locator(".photo-warning").count() == 1
+    first.locator("summary").click()
+    first.get_by_text("Zostaw oba").first.click()
+    assert panel.locator('[data-slot-prefix="02"] .photo-warning').count() == 1
+    assert "03" in first.locator(".photo-warning").inner_text()
+    third = panel.locator('[data-slot-prefix="03"]')
+    third.locator("summary").click()
+    third.get_by_text("Zostaw wszystkie").click()
+    assert panel.locator(".photo-warning").count() == 0
 
 
 def test_acceptance_and_late_result():

@@ -1542,28 +1542,60 @@ async function refreshPhotoChecks() {
     const warnings = checks.results[prefix] || [];
     const quality = warnings.filter(item => typeof item === "string").join(" ");
     if (quality) appendPhotoWarning(card, checks, [prefix], quality);
+    const groups = new Map();
     for (const {other, label} of warnings.filter(item => item.other)) {
-      appendPhotoWarning(card, checks, [prefix, other].sort(), label, other);
+      const slots = [prefix, other].sort();
+      const id = JSON.stringify([slots, label]);
+      if (checks.accepted.has(id)) continue;
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push({other, slots, id});
+    }
+    for (const [label, pairs] of groups) {
+      appendPhotoPairs(card, checks, label, pairs);
     }
   }
 }
 
-function appendPhotoWarning(card, checks, slots, label, other) {
+function appendPhotoPairs(card, checks, label, pairs) {
+  const note = document.createElement(pairs.length > 1 ? "details" : "div");
+  note.className = "photo-warning";
+  if (pairs.length > 1) {
+    const summary = document.createElement("summary");
+    const title = label === "Duplikat" ? "Duplikaty" : label;
+    summary.textContent = title + ": " + pairs.map(pair => pair.other).join(", ");
+    summary.title = summary.textContent;
+    note.append(summary);
+  }
+  for (const pair of pairs) {
+    const row = document.createElement("div");
+    row.className = "photo-pair";
+    row.append(pairs.length > 1 ? `Slot ${pair.other}` : `${label}: ${pair.other}`);
+    row.append(photoAcceptButton("Zostaw oba", checks, [pair]));
+    note.append(row);
+  }
+  if (pairs.length > 1) note.append(photoAcceptButton("Zostaw wszystkie", checks, pairs));
+  card.append(note);
+}
+
+function appendPhotoWarning(card, checks, slots, label) {
   const id = JSON.stringify([slots, label]);
   if (checks.accepted.has(id)) return;
   const note = document.createElement("div");
   note.className = "photo-warning";
   note.setAttribute("role", "status");
-  note.textContent = other ? `${label} w slocie ${other}.` : label;
+  note.append(label, " ", photoAcceptButton("Akceptuję", checks, [{id, slots}]));
+  card.append(note);
+}
+
+function photoAcceptButton(text, checks, pairs) {
   const accept = document.createElement("button");
   accept.type = "button";
   accept.className = "secondary-button";
-  accept.textContent = other ? "Zostaw oba" : "Akceptuję";
+  accept.textContent = text;
   accept.addEventListener("click", event => {
     event.stopPropagation();
-    checks.accepted.set(id, slots);
+    for (const {id, slots} of pairs) checks.accepted.set(id, slots);
     refreshPhotoChecks();
   });
-  note.append(" ", accept);
-  card.append(note);
+  return accept;
 }

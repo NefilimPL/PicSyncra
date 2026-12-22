@@ -24,7 +24,7 @@ window.panelHelp = (() => {
       hidden: ["Zapis lokalny bez EAN"],
       submit: "Po uzupełnieniu danych wybierz „Aktualizuj”. Wynik sprawdzisz w sekcji „Kolejka”.",
       pim: ["PIM", "Przed wysłaniem do Pimcore uzupełnij 13-cyfrowy EAN."],
-      admin: ["Ustawienia", "Wybierz Ustawienia → Sloty. Przy wybranym slocie rozwiń „Wskazówka i przykład”, wpisz tekst i zapisz ustawienia."],
+      admin: ["Ustawienia", "Wybierz Ustawienia → Konfiguracja aplikacji → Sloty. Przy wybranym slocie rozwiń „Wskazówka i przykład”, wpisz tekst i zapisz ustawienia."],
     },
     uk: {
       title: "Довідка", search: "Пошук у довідці", empty: "Нічого не знайдено. Спробуйте інший запит.",
@@ -38,7 +38,7 @@ window.panelHelp = (() => {
       hidden: ["Локальне збереження без EAN"],
       submit: "Заповніть дані й натисніть «Aktualizuj». Перевірте результат у розділі «Kolejka».",
       pim: ["PIM", "Перед надсиланням до Pimcore введіть 13-значний EAN."],
-      admin: ["Налаштування", "Відкрийте Ustawienia → Sloty. Розгорніть «Wskazówka i przykład», введіть текст і збережіть налаштування."],
+      admin: ["Налаштування", "Відкрийте Ustawienia → Konfiguracja aplikacji → Sloty. Розгорніть «Wskazówka i przykład», введіть текст і збережіть налаштування."],
     },
     en: {
       title: "Help", search: "Search help", empty: "No results. Try another search.",
@@ -52,7 +52,7 @@ window.panelHelp = (() => {
       hidden: ["Save locally without EAN"],
       submit: "After entering the details, select “Aktualizuj”. Check the result in “Kolejka”.",
       pim: ["PIM", "Enter a 13-digit EAN before sending to Pimcore."],
-      admin: ["Settings", "Open Ustawienia → Sloty. Expand “Wskazówka i przykład” for a slot, enter the text and save the settings."],
+      admin: ["Settings", "Open Ustawienia → Konfiguracja aplikacji → Sloty. Expand “Wskazówka i przykład” for a slot, enter the text and save the settings."],
     },
   };
 

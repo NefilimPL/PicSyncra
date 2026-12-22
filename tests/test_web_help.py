@@ -61,6 +61,7 @@ def test_help_search_and_read_only_tour(browser, role):
     page.set_default_timeout(10000)
     writes = []
     saved = []
+    configuration_reads = []
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     payload = {
@@ -77,6 +78,8 @@ def test_help_search_and_read_only_tour(browser, role):
             return route.fulfill(path=STATIC / (Path(path).name or "index.html"))
         if route.request.method != "GET":
             writes.append(path)
+        if path.startswith("/api/settings") and route.request.method == "GET":
+            configuration_reads.append(path)
         if path == "/api/settings" and route.request.method == "POST":
             saved.append(route.request.post_data_json)
             payload.update(saved[-1])
@@ -116,7 +119,17 @@ def test_help_search_and_read_only_tour(browser, role):
     page.click(".slot-help")
     assert "Foto 1" in results.inner_text()
     page.click("#helpSkip")
+    assert page.locator('.topnav button', has_text="ustawienia").count() == 1
+    page.click("#preferencesButton")
+    assert page.locator("#preferencesForm #slotZoomEnabled").is_visible()
+    assert page.locator('[data-modal="settings"]').is_visible() == (role == "admin")
+    assert not configuration_reads
     if role == "admin":
+        page.check("#slotZoomEnabled")
+        page.click('[data-modal="settings"]')
+        page.click("#showPersonalSettings")
+        assert page.is_checked("#slotZoomEnabled")
+        assert page.locator("#preferencesDialog").is_visible()
         page.click('[data-modal="settings"]')
         page.click('[data-settings-tab="slots"]')
         page.click(".slot-help-fields summary")
@@ -124,6 +137,7 @@ def test_help_search_and_read_only_tour(browser, role):
         page.uncheck('[name="help_enabled"]')
         page.click('#settingsOutput button[type="submit"]')
         page.wait_for_selector("#helpButton", state="hidden")
+        assert configuration_reads.count("/api/settings") == 1
         assert saved[-1]["web_display"]["help"] == {
             "enabled": False, "slots": {"A": {"hint": "New", "example": "Foto 1"}}
         }
