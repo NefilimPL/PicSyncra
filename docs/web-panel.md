@@ -170,3 +170,7 @@ Panel jest przeznaczony do zaufanej sieci LAN albo VPN. Nie wystawiaj tego panel
 Administrator włącza szkice w ustawieniach przetwarzania. Domyślne opóźnienie wynosi 3 s, czas przechowania 14 dni, a wspólny limit 2048 MiB. Poczekaj na komunikat „Szkic zapisany” przed zamknięciem okna. Przesyłane zdjęcia trafią do szkicu po zakończeniu przesyłania. Szkic nie uruchamia publikacji.
 
 Po zalogowaniu wybierz Przywróć, Później lub Odrzuć. Przycisk Szkice otwiera listę ponownie. Konflikt wersji pozostawia kopię. Udane zadanie bez ostrzeżeń usuwa jedynie przesłaną wersję. Wyłączenie funkcji zachowuje dane. Przy ponownym włączeniu obowiązuje okres przechowania. Przy wykonywaniu kopii zapasowej uwzględnij też web-continuity.sqlite w katalogu danych przy zatrzymanym serwerze.
+
+### Kosz w historii zmian
+
+Administrator włącza ochronę w przetwarzaniu i ustawia retencję oraz limit (domyślnie 30 dni i 10 240 MiB). Przy braku miejsca na kopię zapis zostaje zatrzymany. Kosz obejmuje pliki lokalne zmienione przez WEB od włączenia ochrony. Nie obejmuje archiwalnych operacji ani zdjęć dostępnych wyłącznie na FTP. Opcja Przywróć lokalnie zachowuje bieżący plik w koszu i nie uruchamia synchronizacji. Sprawdź zdjęcie przed osobną synchronizacją produktu.

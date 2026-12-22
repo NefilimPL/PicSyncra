@@ -304,6 +304,8 @@
       <section class="manager-panel">
         <div class="section-heading">
           <h1>Historia zmian</h1>
+          <button type="button" id="recoveryButton" hidden>Kosz</button>
+          <dialog id="recoveryDialog" aria-label="Kosz zdjęć lokalnych"></dialog>
           <div class="heading-actions">
             <select id="historyUserFilter" aria-label="Filtr uzytkownika">
               <option value="">Wszyscy uzytkownicy</option>
@@ -808,6 +810,7 @@
     <script src="/static/settings-ui.js?v=20261222-settings"></script>
     <script src="/static/ocr-tester-ui.js?v=20261222-settings"></script>
     <dialog id="draftDialog" aria-label="Moje szkice"></dialog>
+    <script src="/static/recovery.js?v=20261222"></script>
     <script src="/static/drafts.js?v=20261222"></script>
     <script src="/static/app.js?v=20261222-drafts"></script>
   </body>

@@ -295,6 +295,9 @@ DEFAULT_CONFIG.setdefault(
         "draft_delay": 3,
         "draft_days": 14,
         "draft_mb": 2048,
+        "recovery_enabled": False,
+        "recovery_days": 30,
+        "recovery_mb": 10240,
         "show_timing_details": False,
     },
 )

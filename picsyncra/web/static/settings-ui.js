@@ -133,6 +133,11 @@ function renderSettingsProcessing() {
         "Nowe i wczytane sloty startuja z wlaczonym FIT, ale pojedynczy slot nadal mozna przelaczyc."
       )
     ),
+    settingsFieldGroup("Kosz zdjęć lokalnych",
+      checkField("recovery_enabled", "Chroń przed usunięciem i nadpisaniem", p.recovery_enabled),
+      inputField("recovery_days", "Przechowywanie (dni)", p.recovery_days, {type:"number", min:1, max:3650}),
+      inputField("recovery_mb", "Limit kopii (MiB)", p.recovery_mb, {type:"number", min:1})
+    ),
     settingsFieldGroup("Wersje robocze",
       checkField("drafts_enabled", "Zapisuj prywatne szkice", p.drafts_enabled),
       inputField("draft_delay", "Opóźnienie (s)", p.draft_delay, {type:"number", min:1, max:120}),
@@ -219,6 +224,9 @@ function renderSettingsProcessing() {
       convert_enabled: data.has("convert_enabled"),
       target_format: data.get("target_format"),
       upload_processing_mode: data.get("upload_processing_mode"),
+      recovery_enabled: data.has("recovery_enabled"),
+      recovery_days: data.get("recovery_days"),
+      recovery_mb: data.get("recovery_mb"),
       drafts_enabled: data.has("drafts_enabled"),
       draft_delay: data.get("draft_delay"),
       draft_days: data.get("draft_days"),

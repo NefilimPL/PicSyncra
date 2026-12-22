@@ -231,7 +231,7 @@ except Exception:  # pragma: no cover
     ImageOps = None
 
 
-from . import drafts
+from . import drafts, recovery
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 BROWSER_EXTENSION_DIR = Path(__file__).resolve().parents[1] / "browser_extension"
@@ -3538,40 +3538,48 @@ def _process_upload_snapshot(
         stage_started = time.perf_counter()
         mark(34, "Przetwarzanie plikow", current_key="local_files", current_label="Zapis/przetwarzanie plikow lokalnych")
         check_cancelled()
-        result = process_web_uploads(
-            base_output_dir=settings.l,
-            form=product,
-            uploaded_slots=uploaded_slots,
-            options=processing_options_from_config(config.CONFIG),
-            allow_empty=True,
-            field_settings=field_settings,
-        )
-        delete_prefixes = {item["prefix"] for item in delete_requests}
-        for saved in result.saved_files:
-            if saved.prefix not in explicit_slot_prefixes or saved.prefix in delete_prefixes:
-                continue
-            previous = existing_by_prefix.get(saved.prefix, {})
-            if previous.get("path"):
-                delete_requests.append({
-                    "prefix": saved.prefix,
-                    "label": saved.label,
-                    "local_path": previous["path"],
-                    "ftp_filename": "",
-                    "sql": False,
-                })
-        timings.append(
-            _timing_item(
-                "local_files",
-                "Zapis/przetwarzanie plikow lokalnych",
-                stage_started,
-                saved=len(result.saved_files),
+        with recovery.local_changes:
+            protection = {}
+            if _processing_settings().get("recovery_enabled"):
+                protection["before_replace"] = recovery.protector(
+                    sys.modules[__name__], job_id, username, product.product_id,
+                    delete_requests, existing_by_prefix, explicit_slot_prefixes,
+                )
+            result = process_web_uploads(
+                base_output_dir=settings.l,
+                form=product,
+                uploaded_slots=uploaded_slots,
+                options=processing_options_from_config(config.CONFIG),
+                allow_empty=True,
+                **protection,
+                field_settings=field_settings,
             )
-        )
-        stage_started = time.perf_counter()
-        mark(60, "Usuwanie lokalne", current_key="local_delete", current_label="Usuwanie lokalne")
-        check_cancelled()
-        saved_paths = {os.path.abspath(item.path) for item in result.saved_files}
-        local_delete_result = _delete_local_files(delete_requests, saved_paths)
+            delete_prefixes = {item["prefix"] for item in delete_requests}
+            for saved in result.saved_files:
+                if saved.prefix not in explicit_slot_prefixes or saved.prefix in delete_prefixes:
+                    continue
+                previous = existing_by_prefix.get(saved.prefix, {})
+                if previous.get("path"):
+                    delete_requests.append({
+                        "prefix": saved.prefix,
+                        "label": saved.label,
+                        "local_path": previous["path"],
+                        "ftp_filename": "",
+                        "sql": False,
+                    })
+            timings.append(
+                _timing_item(
+                    "local_files",
+                    "Zapis/przetwarzanie plikow lokalnych",
+                    stage_started,
+                    saved=len(result.saved_files),
+                )
+            )
+            stage_started = time.perf_counter()
+            mark(60, "Usuwanie lokalne", current_key="local_delete", current_label="Usuwanie lokalne")
+            check_cancelled()
+            saved_paths = {os.path.abspath(item.path) for item in result.saved_files}
+            local_delete_result = _delete_local_files(delete_requests, saved_paths)
         timings.append(
             _timing_item(
                 "local_delete",
@@ -5360,6 +5368,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="PicSyncra Web", version=get_app_version())
     drafts.register(app, sys.modules[__name__])
+    recovery.register(app, sys.modules[__name__])
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     runtime_status_service = RuntimeStatusService(
         health_provider=lambda: _health_payload(),

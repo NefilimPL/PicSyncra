@@ -6840,6 +6840,7 @@ async function loadBootstrap(options = {}) {
   renderEntrySelect();
   renderSlots(payload.slots || []);
   globalThis.webDrafts?.start();
+  globalThis.setupRecovery?.();
   renderListEditor();
   updateRuntimeMetrics();
   refreshRuntimeDetailViews();
@@ -7741,6 +7742,7 @@ function settingsSaveButton(form, buildPayload) {
       state.ftpEnabled = state.settings.ftp?.enabled !== false;
       state.processing = state.settings.processing || state.processing || {};
       globalThis.webDrafts?.start();
+  globalThis.setupRecovery?.();
       state.security = state.settings.security || state.security || {};
       state.productFields = state.settings.product_fields || state.productFields || {};
       rerenderPanelTimestampViews();
