@@ -6213,7 +6213,39 @@ function hasPendingUserChanges() {
   );
 }
 
+function scheduleProductWarnings() {
+  const output = document.querySelector("#productWarnings");
+  if (!output) return;
+  const rules = state.settings?.photo_checks;
+  const enabled = rules?.ean_conflict || rules?.unchanged_photos || rules?.last_photo;
+  const body = enabled ? JSON.stringify({
+    ...formPayload(),
+    has_photos: Boolean(state.files.size || state.loadedPhotos.size),
+    photos_changed: hasPendingSlotChanges(),
+  }) : "";
+  const key = JSON.stringify([body, rules]);
+  if (state.warningKey === key) return;
+  state.warningKey = key;
+  clearTimeout(state.warningTimer);
+  output.hidden = true;
+  output.textContent = "";
+  if (!body) return;
+  state.warningTimer = setTimeout(async () => {
+    try {
+      const result = await requestJson("/api/product-warnings", {
+        method: "POST", headers: {"Content-Type": "application/json"}, body,
+      });
+      if (state.warningKey !== key) return;
+      output.textContent = result.warnings.join(" ");
+      output.hidden = !output.textContent;
+    } catch {
+      if (state.warningKey === key) state.warningKey = null;
+    }
+  }, 250);
+}
+
 function updateSubmitButtonState() {
+  scheduleProductWarnings();
   if (!submitButton || submitButton.dataset.busy === "1") {
     return;
   }
@@ -6679,6 +6711,9 @@ async function loadPhotosForEntry(entry, options = {}) {
       if (state.photoLoadRequestId === requestId) {
         setPhotoSourceStatus(source, "done", requestId);
         state.photoSourcesLoaded.add(payload.source || source);
+        if (!partial && state.settings?.photo_checks?.variants) {
+          rememberVariantSources(entry, source, payload.photos || [], payload.presence);
+        }
         const payloadPhotos = partial
           ? (payload.photos || []).filter((photo) => targetPrefixes.has(photo?.prefix))
           : payload.photos || [];
@@ -6804,8 +6839,10 @@ async function loadBootstrap(options = {}) {
   state.settings = {
     ...(state.settings || {}),
     web_display: payload.web_display || state.settings?.web_display || { time_zone: "UTC" },
+    photo_checks: payload.photo_checks,
     similar_file_detection: payload.similar_file_detection,
   };
+  updateVariantsButton();
   rerenderPanelTimestampViews();
   state.csrfToken = payload.csrf_token || state.csrfToken || "";
   showReleaseNotice(payload.release_notice);
@@ -7726,6 +7763,7 @@ function settingsSaveButton(form, buildPayload) {
         body: JSON.stringify(buildPayload(new FormData(form))),
         timeoutMs: 60000,
       });
+      updateVariantsButton();
       if (state.settings.session_invalidated) {
         state.currentUser = null;
         updateAdminUi();
@@ -12322,6 +12360,10 @@ secretRevealForm?.addEventListener("submit", (event) => {
     return;
   }
   closeSecretRevealModal(password);
+});
+
+document.querySelector("#variantsButton")?.addEventListener("click", () => {
+  showVariants().catch(error => { formStatus.textContent = error.message; });
 });
 
 entrySelect.addEventListener("change", () => {

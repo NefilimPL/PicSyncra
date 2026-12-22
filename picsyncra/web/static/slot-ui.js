@@ -915,6 +915,7 @@ function updateOcrSlotIndicator(card, selectedFile, loadedPhoto) {
 
 function updateSlotPreview(prefix) {
   globalThis.slotZoom?.cancel(prefix);
+  if (state.settings?.photo_checks) schedulePhotoChecks();
   const card = slotGrid.querySelector(`[data-slot-prefix="${prefix}"]`);
   if (!card) {
     renderSlots();
@@ -1306,6 +1307,7 @@ function createSlotNode(slot) {
       input.value = "";
     });
 
+    if (state.settings?.photo_checks) schedulePhotoChecks();
     return node;
 }
 
@@ -1488,4 +1490,80 @@ async function refreshOcrSlotStates() {
       // The next input, recalculation, or OCR completion retries validation.
     }
   }
+}
+
+function photoCheckSnapshot() {
+  const rules = state.settings?.photo_checks;
+  const tokens = {};
+  const identities = {};
+  for (const {prefix} of state.slots) {
+    if (!rules?.duplicates && !rules?.slots?.[prefix]) continue;
+    const file = state.files.get(prefix);
+    const token = file ? slotFileToken(file) : selectedPhotoToken(state.loadedPhotos.get(prefix), prefix);
+    if (!token) continue;
+    tokens[prefix] = token;
+    identities[prefix] = JSON.stringify([token, slotRevision(prefix), rules.slots?.[prefix]]);
+  }
+  return { tokens, identities, key: JSON.stringify([identities, rules]) };
+}
+
+function schedulePhotoChecks() {
+  clearTimeout(state.photoCheckTimer);
+  state.photoCheckTimer = setTimeout(refreshPhotoChecks, 100);
+}
+
+async function refreshPhotoChecks() {
+  const { tokens, identities, key } = photoCheckSnapshot();
+  let checks = state.photoChecks;
+  if (checks?.key !== key) {
+    const accepted = new Map();
+    for (const [id, slots] of checks?.accepted || []) {
+      if (slots.every(prefix => identities[prefix] && identities[prefix] === checks.identities[prefix])) {
+        accepted.set(id, slots);
+      }
+    }
+    checks = state.photoChecks = {key, identities, accepted, results: {}};
+    slotGrid.querySelectorAll(".photo-warning").forEach(node => node.remove());
+    if (!Object.keys(tokens).length) return;
+    try {
+      checks.results = await requestJson("/api/photo-checks", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({slot_tokens: tokens}),
+      });
+    } catch {
+      if (state.photoChecks === checks) state.photoChecks = null;
+      return;
+    }
+  }
+  if (state.photoChecks !== checks || photoCheckSnapshot().key !== key) return;
+  for (const card of slotGrid.querySelectorAll("[data-slot-prefix]")) {
+    card.querySelectorAll(".photo-warning").forEach(node => node.remove());
+    const prefix = card.dataset.slotPrefix;
+    const warnings = checks.results[prefix] || [];
+    const quality = warnings.filter(item => typeof item === "string").join(" ");
+    if (quality) appendPhotoWarning(card, checks, [prefix], quality);
+    for (const {other, label} of warnings.filter(item => item.other)) {
+      appendPhotoWarning(card, checks, [prefix, other].sort(), label, other);
+    }
+  }
+}
+
+function appendPhotoWarning(card, checks, slots, label, other) {
+  const id = JSON.stringify([slots, label]);
+  if (checks.accepted.has(id)) return;
+  const note = document.createElement("div");
+  note.className = "photo-warning";
+  note.setAttribute("role", "status");
+  note.textContent = other ? `${label} w slocie ${other}.` : label;
+  const accept = document.createElement("button");
+  accept.type = "button";
+  accept.className = "secondary-button";
+  accept.textContent = other ? "Zostaw oba" : "Akceptuję";
+  accept.addEventListener("click", event => {
+    event.stopPropagation();
+    checks.accepted.set(id, slots);
+    refreshPhotoChecks();
+  });
+  note.append(" ", accept);
+  card.append(note);
 }

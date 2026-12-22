@@ -1569,6 +1569,35 @@ def search_entries(
     return [entry_to_payload(_entry_from_record(record)) for record in records]
 
 
+def product_variants(name: str, type_name: str, model: str) -> list[dict[str, object]]:
+    """Match the complete product family, without remote presence probes."""
+    if not _text(name) or not _text(model):
+        return []
+    variants = {}
+    records = prepare_excel_lists().get(ENTRY_RECORDS_KEY, [])
+    for record in records:
+        entry = _entry_from_record(record)
+        if not entry.product_id or entry.product_id in variants:
+            continue
+        if not (_matches_field(entry.name, name) and _matches_field(entry.type_name, type_name)
+                and _matches_field(entry.model, model)):
+            continue
+        payload = entry_to_payload(entry)
+        local_entry = dict(payload, ean=entry.ean or NO_EAN_PLACEHOLDER)
+        try:
+            photos = find_product_photos(local_entry, include_ftp=False, include_sql=False)
+            images = [p for p in photos if p.get("is_image")]
+            count = len(images)
+            preview = images[0]["path"] if images else ""
+        except OSError:
+            count, preview = None, ""
+        variants[entry.product_id] = {
+            **payload, "photo_count": count, "preview_path": preview,
+            "local": bool(count) if count is not None else None, "ftp": None, "sql": None,
+        }
+    return list(variants.values())
+
+
 def find_entry_by_identity(*, product_id: str = "", ean: str = "") -> dict[str, str] | None:
     """Return one saved entry by product id or EAN."""
 
@@ -3450,6 +3479,8 @@ def update_settings(payload: dict[str, object]) -> dict[str, object]:
         cfg[SLOT_DEFS_KEY] = slot_defs
         cfg[SQL_COLUMN_MAP_KEY] = sql_map
 
+    if isinstance(payload.get("photo_checks"), dict):
+        cfg["photo_checks"] = config.normalize_photo_checks(payload["photo_checks"])
     similar_payload = payload.get(SIMILAR_FILE_DETECTION_KEY)
     if isinstance(similar_payload, dict):
         cfg[SIMILAR_FILE_DETECTION_KEY] = normalize_similar_file_settings(
@@ -3514,6 +3545,7 @@ def settings_snapshot() -> dict[str, object]:
         "app_secret_set": bool(_text(common.APP_SECRET)),
         "local_file_index": bool(cfg.get(LOCAL_FILE_INDEX_KEY, True)),
         "auto_content_fit": bool(cfg.get(AUTO_CONTENT_FIT_KEY, False)),
+        "photo_checks": config.normalize_photo_checks(cfg.get("photo_checks")),
         SIMILAR_FILE_DETECTION_KEY: normalize_similar_file_settings(
             cfg.get(SIMILAR_FILE_DETECTION_KEY),
             slot_defs,
@@ -3868,6 +3900,7 @@ def find_product_photos(
     include_local: bool = True,
     include_ftp: bool = True,
     include_sql: bool = True,
+    source_presence: dict[str, bool] | None = None,
 ) -> list[dict[str, object]]:
     """Find processed photos and presence flags for a saved web entry."""
 
@@ -3898,6 +3931,8 @@ def find_product_photos(
         entry.extra,
     )
     target_ean = _norm(entry.ean)
+    if entry.product_id and not target_ean:
+        target_ean = _norm(NO_EAN_PLACEHOLDER)
     results_by_prefix: dict[str, dict[str, object]] = {}
     file_names: list[str] = []
     if include_local:
@@ -3946,10 +3981,12 @@ def find_product_photos(
                 "sql_value": "",
                 "sql_checked": False,
             }
-    ean = entry.ean
+    ean = "" if target_ean == _norm(NO_EAN_PLACEHOLDER) else entry.ean
     if include_ftp and ean and bool(config.CONFIG.get(ft, True)):
         try:
             remote = list_remote_files_for_ean(config.CONFIG.get(H, {}), ean)
+            if source_presence is not None:
+                source_presence["ftp"] = bool(remote)
             for prefix, filename in remote.items():
                 item = results_by_prefix.setdefault(
                     prefix,
@@ -3991,6 +4028,8 @@ def find_product_photos(
                     where_clause,
                     config.CONFIG.get(p, K),
                 )
+                if source_presence is not None and presence and None not in presence.values():
+                    source_presence["sql"] = any(presence.values())
                 for prefix, present in presence.items():
                     if present is None:
                         continue

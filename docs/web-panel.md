@@ -69,6 +69,17 @@ http://IP_SERWERA:8000
 
 Ustawienia są widoczne tylko dla użytkowników webowych z rolą `admin`.
 
+## Kontrola zdjęć i warianty w WEB
+
+Administrator włącza wybrane funkcje w **Ustawienia → Sloty**. Domyślnie wszystkie nowe reguły i widok wariantów są wyłączone. Wyczyszczenie pola lub wpisanie zera wyłącza dany limit. Po zmianie wspólnych ustawień odśwież panel na pozostałych stanowiskach.
+
+- W **Kontroli jakości** danego slotu ustaw minimalną szerokość i wysokość w pikselach, zakres stosunku szerokości do wysokości, maksymalny rozmiar w KB i dopuszczalne formaty, np. `JPEG, PNG`. Opcjonalne kontrole rozmycia, jasności, marginesów i białego tła szacują jakość na miniaturze. Kontrola dotyczy wersji pliku dostępnej w slocie po ewentualnym przetworzeniu przy przesyłaniu. **Akceptuję** ukrywa uwagę do zmiany zdjęcia. Komunikat o błędzie odczytu oznacza, że ocena się nie udała.
+- **Duplikaty zdjęć** porównują pliki i piksele w obrębie formularza. **Zostaw oba** ukrywa uwagę dla wskazanej pary. Dodatkowe podobieństwo po kompresji wymaga włączonego porównywania i ma domyślny próg 98%. Wyższy próg ogranicza liczbę propozycji. Przed włączeniem sprawdź różne kolory na własnych zdjęciach.
+- **Ostrzeżenia produktu** obejmują EAN innego wpisu, zmianę modelu lub koloru bez zmiany zdjęć oraz usunięcie ostatniego zdjęcia. Każde można włączyć osobno. Panel korzysta z EAN formularza. Zapis lokalny dopuszcza pusty opcjonalny EAN, a Pimcore wymaga 13 cyfr. Reguły integracji i walidacja przesyłanych plików działają niezależnie od ostrzeżeń.
+- Po wpisaniu nazwy i modelu wybierz **Warianty**. Wypełniony typ zawęża wyniki. Każdy zapisany produkt ma własny wiersz według `product_id`, również bez EAN. Miniatura i licznik obejmują lokalne zdjęcia. **FTP** i **SQL** pokazują ostatnie znane wyniki z bieżącej sesji panelu. Znak **?** oznacza brak informacji, a **brak** oznacza brak zdjęć w sprawdzonym źródle. Lista nie odpytuje integracji. **Wczytaj** otwiera wybrany wpis i pobiera jego dane. Jeśli masz niezapisane zmiany, panel zapyta przed ich zastąpieniem.
+
+Analiza zdjęć działa w tle bez oczekiwania na OCR. Uwagi nie blokują zapisu ani nie dodają potwierdzenia. Można je zobaczyć tylko przed opuszczeniem formularza.
+
 ## Pliki z podobnych produktów
 
 Panel sprawdza EAN z nazwy pliku i porównuje jego folder z folderem wynikającym z zapisanego wpisu. Pomija pliki bieżącego produktu, pliki bez odpowiadającego im wpisu i pliki z niewłaściwego folderu.

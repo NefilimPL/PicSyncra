@@ -53,6 +53,7 @@ def test_frontend_modules_load_before_the_app_composition_root() -> None:
         "/static/autocomplete.js",
         "/static/runtime-status.js",
         "/static/process-jobs.js",
+        "/static/variants.js",
         "/static/app.js",
     ]
 

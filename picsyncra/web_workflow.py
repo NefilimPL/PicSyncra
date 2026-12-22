@@ -255,6 +255,20 @@ def validate_product_form(form: WebProductForm, field_settings=None) -> list[str
     return errors
 
 
+def product_warnings(current, original, ean_owner, rules, has_photos, photos_changed):
+    """Advisories only. Local, SQL and Pimcore validation remain independent."""
+    warnings = []
+    if rules.get("ean_conflict") and ean_owner and ean_owner != current.get("product_id"):
+        warnings.append(f"EAN należy do innego wpisu ({ean_owner}).")
+    if rules.get("unchanged_photos") and original and has_photos and not photos_changed:
+        if any(_clean(current.get(k)).casefold() != _clean(original.get(k)).casefold()
+               for k in ("model", "color1", "color2", "color3")):
+            warnings.append("Zmieniono model lub kolor bez zmiany zdjęć.")
+    if rules.get("last_photo") and photos_changed and not has_photos:
+        warnings.append("Usunięto ostatnie zdjęcie produktu.")
+    return warnings
+
+
 def normalized_product_payload(
     form: WebProductForm,
     field_settings=None,

@@ -978,6 +978,22 @@ function renderSettingsSlots() {
     );
     helpFields.querySelectorAll("input").forEach((input) => { input.maxLength = 240; });
     row.appendChild(helpFields);
+    const details = document.createElement("details");
+    details.style.gridColumn = "1 / -1";
+    const checksSummary = document.createElement("summary");
+    checksSummary.textContent = "Kontrola jakości (puste pola wyłączają reguły)";
+    details.append(checksSummary);
+    const rule = state.settings.photo_checks?.slots?.[slot.prefix] || {};
+    for (const [key, label] of Object.entries({
+      width: "Min. szerokość (px)", height: "Min. wysokość (px)", max_kb: "Maks. KB",
+      min_ratio: "Min. szer./wys.", max_ratio: "Maks. szer./wys.", formats: "Formaty (np. JPEG, PNG)",
+    })) {
+      details.append(inputField(key, label, rule[key], key === "formats" ? {} : {type:"number", min:0, step:"any"}));
+    }
+    for (const [key, label] of Object.entries({
+      blur: "Rozmycie", brightness: "Jasność", margins: "Marginesy", background: "Białe tło",
+    })) details.append(checkField(key, label, rule[key]));
+    row.append(details);
     list.appendChild(row);
   };
   for (const slot of state.settings.slots || []) {
@@ -1002,6 +1018,17 @@ function renderSettingsSlots() {
     });
   });
   form.append(
+    settingsFieldGroup("Warianty",
+      checkField("variants", "Pokaż warianty produktu", state.settings.photo_checks?.variants)),
+    settingsFieldGroup("Ostrzeżenia produktu",
+      checkField("ean_conflict", "EAN innego wpisu", state.settings.photo_checks?.ean_conflict),
+      checkField("unchanged_photos", "Zmiana modelu lub koloru bez zmiany zdjęć", state.settings.photo_checks?.unchanged_photos),
+      checkField("last_photo", "Usunięcie ostatniego zdjęcia", state.settings.photo_checks?.last_photo)),
+    settingsFieldGroup("Duplikaty zdjęć",
+      checkField("duplicates", "Porównuj pliki i piksele produktu", state.settings.photo_checks?.duplicates),
+      checkField("similarity", "Uwzględnij też podobieństwo po kompresji", state.settings.photo_checks?.similarity),
+      inputField("threshold", "Próg podobieństwa (%)", state.settings.photo_checks?.threshold ?? 98,
+        {type:"number", min:1, max:100, step:"any"})),
     settingsFieldGroup("Lista slotow", note, undoRow, pasteRow, similarEnabledRow,
       checkField("help_enabled", "Pomoc i samouczek", state.settings.web_display?.help?.enabled !== false,
         "Wskazówki i przykłady są wspólne dla wszystkich użytkowników i języków."),
@@ -1026,6 +1053,22 @@ function renderSettingsSlots() {
     });
     return {
       slots,
+      photo_checks: {
+        variants: data.has("variants"),
+        ean_conflict: data.has("ean_conflict"),
+        unchanged_photos: data.has("unchanged_photos"),
+        last_photo: data.has("last_photo"),
+        duplicates: data.has("duplicates"),
+        similarity: data.has("similarity"),
+        threshold: Number(data.get("threshold")),
+        slots: Object.fromEntries(slotRows.map((row, i) => [
+          slots[i].prefix,
+          Object.fromEntries([...row.querySelectorAll("details:not(.slot-help-fields) input")].map(input => [
+            input.name, input.type === "checkbox" ? input.checked :
+              input.type === "number" ? Number(input.value) : input.value,
+          ])),
+        ])),
+      },
       web_display: {
         help: {
           enabled: data.has("help_enabled"),
