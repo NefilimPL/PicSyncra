@@ -252,6 +252,6 @@
 | Zadanie | Data i wersja | Wyniki testów i próby | Decyzja |
 |---|---|---|---|
 | 1A | — | — | Do rozpoczęcia |
-| 2A | 22.12.2026 dev-etap2 | Chrome, 2 testy. Zamiana, opóźniona wysyłka, limit, reset i błąd zgłoszenia | Do pilotażu |
-| 2B | 22.12.2026 dev-etap2 | Chrome, HTTP bez bezpiecznego kontekstu. Syntetyczny schowek, przezroczysty PNG, wiele obrazów, cofanie. Fizyczny schowek LAN do próby | Do pilotażu |
-| 2C | 22.12.2026 dev-etap2 | Chrome, 4 krawędzie, spóźniona atrapa FTP, brak obrazu i wyłączenie. Integracja z 1B pozostaje otwarta | Do pilotażu |
+| 2A | 22.12.2026 dev-etap2 | Chrome, 5 testów. Zamiana, opóźniona wysyłka i doładowanie, limit, zmiana produktu, PODOBNE, reset i błąd zgłoszenia | Do pilotażu |
+| 2B | 22.12.2026 dev-etap2 | Chrome, 3 testy. Enter w nazwie i kolorze, przeciąganie, HTTP bez bezpiecznego kontekstu. Syntetyczny schowek, przezroczysty PNG, wiele obrazów, cofanie. Fizyczny schowek LAN do próby | Do pilotażu |
+| 2C | 22.12.2026 dev-etap2 | Chrome, 2 testy. Oddzielne konta po przeładowaniu, 4 krawędzie, spóźniona atrapa FTP, brak obrazu i wyłączenie. Integracja z 1B pozostaje otwarta | Do pilotażu |

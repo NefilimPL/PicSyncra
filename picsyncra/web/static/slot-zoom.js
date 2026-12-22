@@ -67,7 +67,13 @@ globalThis.slotZoom = (() => {
     image.style.top = Math.max(0, Math.min(y - height / 2, innerHeight - height)) + "px";
   }
 
+  function schedule(job) {
+    clearTimeout(job.timer);
+    job.timer = setTimeout(() => show(job), Number(delay.value));
+  }
+
   async function show(job) {
+    job.timer = null;
     try {
       const url = await sourceUrl(job);
       if (active !== job || !url) return;
@@ -93,10 +99,11 @@ globalThis.slotZoom = (() => {
       image.alt = "";
       const job = {prefix, preview, image, controller: new AbortController(), x:event.clientX, y:event.clientY};
       active = job;
-      job.timer = setTimeout(() => show(job), Number(delay.value));
+      schedule(job);
     });
     preview.addEventListener("mousemove", event => {
       if (active?.preview !== preview) return;
+      if (active.timer !== null) schedule(active);
       active.x = event.clientX;
       active.y = event.clientY;
       if (active.image.isConnected) position(active);

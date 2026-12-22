@@ -13,6 +13,8 @@ def panel():
     if Path("C:/Program Files/Google/Chrome/Application/chrome.exe").exists():
         chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe"
     with playwright.sync_playwright() as pw:
+        if not chrome and not Path(pw.chromium.executable_path).exists():
+            pytest.skip("Chrome or Playwright Chromium is required")
         browser = pw.chromium.launch(executable_path=chrome)
         page = browser.new_page()
         errors = []
@@ -95,3 +97,36 @@ def test_history_limit_dependencies_and_cleanup(panel):
     assert panel.locator(".slot-undo-button").count() == 0
     panel.evaluate('state.settings.web_display.slot_undo_limit=0;state.loadedPhotos.set("01",{token:"A"});moveSlotContent("01","02")')
     assert panel.locator(".slot-undo-button").count() == 0
+
+
+def test_late_product_photo_relocates_undo_with_upload(panel):
+    panel.evaluate("""() => {
+      state.photosLoading = true;
+      setSlotFile("01",new File(["x"],"a.png",{type:"image/png"}));
+      applyPhotoPayload([{prefix:"01",local:true,token:"saved"}]);
+    }""")
+    assert panel.evaluate('state.files.has("02")')
+    panel.locator(".slot-undo-button").first.evaluate("button => button.click()")
+    assert panel.evaluate('[state.loadedPhotos.get("01")?.token,state.files.size]') == ["saved", 0]
+
+
+def test_batch_stops_after_product_switch(panel):
+    panel.evaluate("""async () => {
+      state.webImages = [{url:"one"},{url:"two"}];
+      state.webImageSelected = new Set([0,1]);
+      cachedWebImagePayload = async image => {
+        if (image.url === "one") state.photoLoadRequestId++;
+        return {token:"web"};
+      };
+      await addSelectedWebImagesToSlots();
+    }""")
+    assert panel.evaluate("state.files.size") == 0
+
+
+def test_undo_similar_acceptance(panel):
+    panel.evaluate("""() => {
+      state.similarCandidates.set("01",{id:"s", source_prefix:"01",token:"similar",filename:"abc.png"});
+      acceptSimilarCandidate("01");
+    }""")
+    panel.locator(".slot-undo-button").click()
+    assert panel.evaluate('[state.files.size,similarCandidateForSlot("01")?.token]') == [0, "similar"]

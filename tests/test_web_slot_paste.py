@@ -26,3 +26,33 @@ def test_paste_only_into_focused_slot(panel):
     assert panel.evaluate('state.files.get("01").file.type') == "image/png"
     panel.locator(".slot-undo-button").click()
     assert panel.evaluate('state.loadedPhotos.get("01").token') == "original"
+
+
+def test_drop_still_works_with_paste_disabled(panel):
+    panel.evaluate("""() => {
+      state.settings.web_display.slot_paste = false;
+      renderSlots();
+      const card = slotGrid.firstElementChild;
+      const data = new DataTransfer();
+      data.items.add(new File(["x"],"photo.png",{type:"image/png"}));
+      card.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true}));
+      if (state.files.size) throw Error("paste was enabled");
+      card.dispatchEvent(new DragEvent("drop",{dataTransfer:data,bubbles:true,cancelable:true}));
+    }""")
+    assert panel.evaluate('state.files.get("01").name') == "photo.png"
+
+
+def test_enter_in_text_fields_still_accepts_suggestions(panel):
+    panel.evaluate("""() => {
+      state.lists = {names:["Kubek"],colors:["Zielony"]};
+      window.submitted = false;
+      productForm.addEventListener("submit", () => { submitted = true; });
+    }""")
+    for field, value in [("name", "Kubek"), ("color1", "Zielony")]:
+        control = panel.locator(f'#productForm input[name="{field}"]')
+        control.click()
+        control.fill(value[:2], timeout=3000)
+        control.press("ArrowDown")
+        control.press("Enter")
+        assert control.input_value() == value
+    assert not panel.evaluate("submitted")

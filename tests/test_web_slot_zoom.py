@@ -25,6 +25,10 @@ def test_zoom_discards_late_preview_and_clamps_to_viewport(panel):
     panel.select_option("#slotZoomDelay", "150")
     a.hover()
     assert panel.evaluate("requests") == 0
+    for _ in range(5):
+        a.dispatch_event("mousemove", {"clientX": 35, "clientY": 40})
+        panel.wait_for_timeout(45)
+    assert panel.evaluate("requests") == 0
     panel.wait_for_function("requests === 1", timeout=2500)
     b.hover()
     lens = panel.locator(".slot-zoom-lens")
@@ -43,3 +47,15 @@ def test_zoom_discards_late_preview_and_clamps_to_viewport(panel):
     b.hover()
     panel.wait_for_timeout(300)
     assert not lens.is_visible()
+
+
+def test_zoom_keeps_accounts_separate_after_reload(panel):
+    panel.evaluate('state.currentUser={id:"operator",role:"operator"};renderSlots()')
+    panel.locator("#slotZoomEnabled").check()
+    panel.select_option("#slotZoomScale", "4")
+    panel.evaluate('state.currentUser={id:"admin",role:"admin"};renderSlots()')
+    assert not panel.is_checked("#slotZoomEnabled")
+    panel.reload()
+    panel.evaluate('state.currentUser={id:"operator",role:"operator"};renderSlots([])')
+    assert panel.is_checked("#slotZoomEnabled")
+    assert panel.input_value("#slotZoomScale") == "4"

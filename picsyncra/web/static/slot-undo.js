@@ -17,17 +17,31 @@ globalThis.slotUndo = (() => {
   function record(...prefixes) {
     const limit = state.settings?.web_display?.slot_undo_limit ?? 20;
     if (!limit) return;
-    history.push(prefixes.map(prefix => {
-      const item = state.files.get(prefix);
-      return {
-        prefix,
-        placement: item && {prefix, provisional:item.provisional, placementBlocked:item.placementBlocked},
-        values: maps.map(key => state[key].get(prefix)),
-        flags: sets.map(key => state[key].has(prefix)),
-      };
-    }));
+    history.push(prefixes.map(snapshot));
     history.splice(0, Math.max(0, history.length - limit));
     refresh();
+  }
+
+  function snapshot(prefix) {
+    const item = state.files.get(prefix);
+    return {
+      prefix,
+      placement: item && {prefix, provisional:item.provisional, placementBlocked:item.placementBlocked},
+      values: maps.map(key => state[key].get(prefix)),
+      flags: sets.map(key => state[key].has(prefix)),
+    };
+  }
+
+  // A saved photo arrived after the upload started. Keep it when undoing the upload.
+  function relocate(prefix, target) {
+    const entry = latest(prefix);
+    if (!entry || entry.length !== 1) return;
+    if (target) {
+      history.splice(history.indexOf(entry), 1);
+      record(target);
+    } else {
+      entry[0].values[maps.indexOf("loadedPhotos")] = state.loadedPhotos.get(prefix);
+    }
   }
 
   function restore(entry) {
@@ -76,5 +90,5 @@ globalThis.slotUndo = (() => {
     }
   }
 
-  return {record, button, clear};
+  return {record, button, clear, relocate};
 })();

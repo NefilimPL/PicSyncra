@@ -106,6 +106,7 @@ async function addSelectedWebImagesToSlots() {
   webImagesAddButton.disabled = true;
   webImagesAddButton.textContent = "Dodawanie...";
   const assigned = [];
+  const request = state.photoLoadRequestId;
   try {
     const limit = Math.min(selected.length, prefixes.length);
     for (let index = 0; index < limit; index += 1) {
@@ -113,9 +114,9 @@ async function addSelectedWebImagesToSlots() {
       const prefix = prefixes[index];
       formStatus.textContent = `Pobieranie zdjecia ${index + 1}/${limit} do slotu ${prefix}...`;
       const revision = slotRevision(prefix);
-      const request = state.photoLoadRequestId;
       const payload = await cachedWebImagePayload(image, prefix);
-      if (request !== state.photoLoadRequestId || revision !== slotRevision(prefix) || !isSlotFreeForNewFile(prefix)) continue;
+      if (request !== state.photoLoadRequestId) return;
+      if (revision !== slotRevision(prefix) || !isSlotFreeForNewFile(prefix)) continue;
       if (!payload.token) {
         throw new Error("Backend nie zwrocil tokenu cache dla zdjecia.");
       }
@@ -123,6 +124,7 @@ async function addSelectedWebImagesToSlots() {
       bumpSlotRevision(prefix);
       state.files.set(prefix, webImageCacheItem(prefix, image, payload));
       await ensureSlotOcrCollection(prefix, state.files.get(prefix));
+      if (request !== state.photoLoadRequestId) return;
       state.webImageSelected.delete(state.webImages.indexOf(image));
       assigned.push(prefix);
       renderSlot(prefix);
@@ -859,6 +861,7 @@ function relocateProvisionalSlotFile(prefix) {
     return [];
   }
   const targetPrefix = nextFreeSlotPrefix(prefix, { after: true });
+  globalThis.slotUndo?.relocate(prefix, targetPrefix);
   if (!targetPrefix) {
     if (!item.placementBlocked) {
       warnNoFreeSlots([slotFileName(item)], `Slot ${prefix} ma juz dane.`);
