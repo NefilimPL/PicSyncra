@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 import hashlib
 import os
@@ -163,6 +164,7 @@ def find_similar_file_candidates(
     *,
     file_index=None,
     occupied_prefixes=(),
+    directory_for_ean: Callable[[str], str | None] | None = None,
 ) -> list[SimilarFileCandidate]:
     """Find readable local files in sibling colour folders without side effects."""
 
@@ -191,7 +193,8 @@ def find_similar_file_candidates(
 
     indexed_colors = _index_values(file_index, "get_colors", name, type_name, model)
     color_dirs = _merged_names(indexed_colors, _directory_names(identity_path))
-    source_files: list[tuple[str, str, str, str]] = []
+    current_ean = str(_product_value(product, "ean") or "").strip().casefold()
+    source_files: list[tuple[str, str, str, str, str]] = []
     for source_color in color_dirs:
         if has_color_filter and _color_signature(source_color.split("-")) == color_signature:
             continue
@@ -226,20 +229,26 @@ def find_similar_file_candidates(
                 if source_path is None:
                     continue
                 parsed = parse_slot_filename(filename)
-                source_prefix = normalize_slot_prefix(parsed.normalized_label) if parsed else ""
+                if not parsed or parsed.ean.casefold() == current_ean:
+                    continue
+                source_prefix = normalize_slot_prefix(parsed.normalized_label)
                 if source_prefix not in selected_prefixes or not os.path.isfile(source_path):
                     continue
-                source_files.append((source_color, filename, source_prefix, source_path))
+                source_files.append((source_color, filename, source_prefix, source_path, parsed.ean))
 
     assigned = {normalize_slot_prefix(prefix) for prefix in occupied_prefixes}
     seen_digests: set[str] = set()
     candidates: list[SimilarFileCandidate] = []
-    for source_color, filename, source_prefix, source_path in sorted(
+    for source_color, filename, source_prefix, source_path, source_ean in sorted(
         source_files, key=lambda item: (item[0].casefold(), item[1].casefold())
     ):
         # A candidate belongs to its source slot; never spill into another one.
         if source_prefix in assigned:
             continue
+        if directory_for_ean is not None:
+            expected = directory_for_ean(source_ean)
+            if not expected or os.path.normcase(os.path.dirname(source_path)) != os.path.normcase(expected):
+                continue
         try:
             digest_data = _DIGEST_CACHE.get(source_path)
         except OSError:

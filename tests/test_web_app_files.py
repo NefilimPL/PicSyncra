@@ -127,6 +127,60 @@ def test_similar_file_lookup_reserves_currently_occupied_slots() -> None:
     assert captured["occupied_prefixes"] == ["01", "02"]
 
 
+def test_web_similar_lookup_checks_ean_and_saved_variant_before_selecting_files(monkeypatch, tmp_path):
+    cfg = json.loads(json.dumps(common.DEFAULT_CONFIG))
+    cfg[common.SIMILAR_FILE_DETECTION_KEY] = {"enabled": True, "slot_prefixes": ["01", "02", "07"]}
+    monkeypatch.setattr(web_data.config, "CONFIG", cfg)
+    monkeypatch.setattr(web_data.settings, "l", str(tmp_path))
+    monkeypatch.setattr(web_data, "_get_file_index", lambda **kwargs: None)
+    monkeypatch.setattr(web_data, "_SIMILAR_LOOKUP_CACHE", {})
+    first = dict(name="TEST", type_name="TEST", model="TEST", color1="TEST",
+                 extra="NO-LED", ean="1234567890258", color2="TEST")
+    second = {**first, "ean": "1234567891234", "color2": ""}
+    entries = {item["ean"]: item for item in (first, second)}
+    monkeypatch.setattr(web_data, "find_entry_by_identity", lambda *, ean: entries.get(ean))
+    root = tmp_path / "TEST" / "TEST" / "TEST"
+    for color, files in (
+        ("TEST", ["0000000000001_01_OLD.jpg", "1234567891234_01_TABLE.jpg"]),
+        ("TEST-TEST", ["0000000000001_01_OLD.jpg", "0000000000001_02_DETAIL.jpg",
+                       "1234567891234_07_WRONG_FOLDER.jpg"]),
+    ):
+        folder = root / color / "NO-LED"
+        folder.mkdir(parents=True)
+        for filename in files:
+            (folder / filename).write_bytes(filename.encode())
+
+    lookup = web_data.find_web_similar_file_candidates
+    assert [item.filename for item in lookup(first)] == ["1234567891234_01_TABLE.jpg"]
+    assert lookup({**second, "occupied_prefixes": ["01"]}) == []
+    assert lookup(second) == []
+    assert lookup({**first, "ean": second["ean"]}) == []
+    assert lookup({**second, "ean": "1234567899999"}) == []
+
+
+def test_web_similar_lookup_respects_slot_changes_immediately(monkeypatch, tmp_path):
+    cfg = json.loads(json.dumps(common.DEFAULT_CONFIG))
+    detection = {"enabled": True, "slot_prefixes": ["02", "07"]}
+    cfg[common.SIMILAR_FILE_DETECTION_KEY] = detection
+    monkeypatch.setattr(web_data.config, "CONFIG", cfg)
+    monkeypatch.setattr(web_data.settings, "l", str(tmp_path))
+    monkeypatch.setattr(web_data, "_get_file_index", lambda **kwargs: None)
+    monkeypatch.setattr(web_data, "_SIMILAR_LOOKUP_CACHE", {})
+    folder = tmp_path / "MAGGIORE" / "KOMODA" / "M1" / "BLACK" / "NO-LED"
+    monkeypatch.setattr(web_data, "find_entry_by_identity", lambda *, ean: {
+        **_similar_product_payload(), "ean": ean, "color1": "BLACK",
+    })
+    folder.mkdir(parents=True)
+    for prefix in ("01", "02", "07"):
+        (folder / f"5901234567890_{prefix}_MAIN.jpg").write_bytes(prefix.encode())
+
+    payload = {**_similar_product_payload(), "occupied_prefixes": ["01"]}
+    found = web_data.find_web_similar_file_candidates(payload)
+    assert {item.source_prefix for item in found} == {"02", "07"}
+    detection["slot_prefixes"] = ["01"]
+    assert web_data.find_web_similar_file_candidates(payload) == []
+
+
 def test_web_similar_lookup_coalesces_identical_requests(monkeypatch) -> None:
     """Catches repeated identical form lookups rediscovering the same files."""
 

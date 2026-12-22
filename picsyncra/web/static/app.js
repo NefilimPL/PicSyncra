@@ -2073,6 +2073,8 @@ function setupFieldChangeTracking() {
 
 // @module-function slot-ui.js similarCandidateForSlot
 
+// @module-function slot-ui.js similarDetectionEnabledForSlot
+
 // @module-function slot-ui.js isFreeSimilarSlot
 
 function dismissSimilarCandidate(prefix) {
@@ -6513,6 +6515,8 @@ function scheduleBackgroundFtpLookup(delay = 900) {
 
 function similarFileIdentityKey(fields = formPayload(), occupiedPrefixes = similarOccupiedSlotPrefixes()) {
   const formIdentity = [
+    fields.product_id,
+    fields.ean,
     fields.name,
     fields.type_name,
     fields.model,
@@ -6543,6 +6547,7 @@ function applySimilarCandidates(candidates) {
     const prefix = candidate.source_prefix;
     if (
       prefix &&
+      similarDetectionEnabledForSlot(prefix) &&
       !occupiedPrefixes.has(prefix) &&
       !state.dismissedSimilarSlots.has(prefix) &&
       !state.similarCandidates.has(prefix)
@@ -6797,6 +6802,7 @@ async function loadBootstrap(options = {}) {
   state.settings = {
     ...(state.settings || {}),
     web_display: payload.web_display || state.settings?.web_display || { time_zone: "UTC" },
+    similar_file_detection: payload.similar_file_detection,
   };
   rerenderPanelTimestampViews();
   state.csrfToken = payload.csrf_token || state.csrfToken || "";
