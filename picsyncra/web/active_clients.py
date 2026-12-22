@@ -80,6 +80,7 @@ class ActiveClientRegistry:
             thread_name_prefix="picsyncra-active-clients",
         )
         self._clients: dict[str, ClientRecord] = {}
+        self._editors: dict[tuple[str, str], tuple[str, float]] = {}
         self._generation = 0
         self._persisted_generation = 0
         self._write_scheduled = False
@@ -109,6 +110,20 @@ class ActiveClientRegistry:
             self._clients[_client_key(copied)] = copied
             self._generation += 1
 
+    def editing(self, username: str, tab: str, product_id: str, *, now=None) -> bool:
+        """Refresh one tab independently of unrelated requests and the disk snapshot."""
+        now = self._clock() if now is None else float(now)
+        key = (username, _clean_client_id(tab))
+        product_id = product_id.strip()
+        with self._lock:
+            self._prune_locked(now)
+            self._editors.pop(key, None)
+            if not key[1] or not product_id or product_id.upper() == "BRAK-EAN":
+                return False
+            concurrent = any(pid == product_id for pid, _ in self._editors.values())
+            self._editors[key] = (product_id, now)
+            return concurrent
+
     def remove(
         self,
         username: str,
@@ -124,6 +139,7 @@ class ActiveClientRegistry:
         with self._condition:
             self._ensure_accepting_mutations_locked()
             self._prune_locked(now_value)
+            self._editors.pop((clean_username, clean_client_id), None)
             matching = [
                 key
                 for key, item in self._clients.items()
@@ -276,6 +292,9 @@ class ActiveClientRegistry:
             raise RuntimeError("ActiveClientRegistry is closing")
 
     def _prune_locked(self, now_value: float) -> None:
+        for key, (_, seen) in list(self._editors.items()):
+            if now_value - seen > self._max_age_seconds:
+                del self._editors[key]
         expired = [
             key
             for key, item in self._clients.items()

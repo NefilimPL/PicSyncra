@@ -146,11 +146,11 @@
 
 **Pliki** — `active_clients.py`, `app.py`, `process_api.py`, `static/app.js`, `static/settings-ui.js`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_active_clients_registry.py`. Dwie sesje tego samego produktu widzą ostrzeżenie. Dwa nowe formularze bez EAN nie powodują konfliktu.
-- [ ] Uruchom `python -m pytest -q tests/test_active_clients_registry.py --tb=short` przed zmianą.
-- [ ] Powiąż obecność z `product_id` i kartą. Odświeżaj aktywność, zwalniaj po zmianie produktu i przekroczeniu czasu. Dodaj administratorowi tryb wyłączony, informację i ostrzeżenie.
-- [ ] Powtórz testy. Sprawdź zamknięcie karty, utratę sieci i nowszą wersję wpisu przed zapisem. Nie wprowadzaj automatycznej blokady.
-- [ ] Zapisz wynik odbioru 4A i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_active_clients_registry.py`. Dwie sesje tego samego produktu widzą ostrzeżenie. Dwa nowe formularze bez EAN nie powodują konfliktu.
+- [x] Uruchom `python -m pytest -q tests/test_active_clients_registry.py --tb=short` przed zmianą.
+- [x] Powiąż obecność z `product_id` i kartą. Odświeżaj aktywność, zwalniaj po zmianie produktu i przekroczeniu czasu. Dodaj administratorowi tryb wyłączony, informację i ostrzeżenie.
+- [x] Powtórz testy. Sprawdź zamknięcie karty, utratę sieci i nowszą wersję wpisu przed zapisem. Nie wprowadzaj automatycznej blokady.
+- [x] Zapisz wynik odbioru 4A i przygotuj osobną zmianę.
 
 ### 4B. Trwałe powiadomienia
 
@@ -252,3 +252,4 @@
 | Zadanie | Data i wersja | Wyniki testów i próby | Decyzja |
 |---|---|---|---|
 | 1A | — | — | Do rozpoczęcia |
+| 4A | 2026-12-22 dev-etap4 | 12 testów rejestru, 17 regresji, Chrome z atrapą API | Do próby stanowiskowej |

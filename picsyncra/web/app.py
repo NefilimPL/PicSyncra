@@ -7906,6 +7906,23 @@ def create_app() -> FastAPI:
         with _PROCESS_JOBS_LOCK:
             return dict(_PROCESS_JOBS.get(job_id) or {})
 
+    @app.post("/api/me/editing")
+    def editing(request: Request, original: dict[str, Any]) -> dict[str, Any]:
+        username = _require_user(request)
+        mode = _security_settings()["editing_mode"]
+        pid = str(original.get("product_id") or "").strip() if mode != "off" else ""
+        concurrent = _ensure_active_client_registry().editing(
+            username, _request_presence_client_id(request), pid
+        )
+        changed = False
+        if pid and pid.upper() != "BRAK-EAN":
+            current = find_entry_by_identity(product_id=pid)
+            changed = current is None or any(
+                str(current.get(field) or "") != str(original.get(field) or "")
+                for field in ("ean", "name", "type_name", "model", "color1", "color2", "color3", "extra")
+            )
+        return {"mode": mode, "concurrent": concurrent, "changed": changed}
+
     process_router = build_process_router(
         ProcessApiDependencies(
             current_user=lambda request: _require_user(request),

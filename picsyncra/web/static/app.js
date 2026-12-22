@@ -551,25 +551,11 @@ function activePresenceClientId() {
   if (state.activePresenceClientId) {
     return state.activePresenceClientId;
   }
-  const key = "picsyncra-active-presence-client-id";
-  try {
-    const stored = sessionStorage.getItem(key);
-    if (stored) {
-      state.activePresenceClientId = stored;
-      return stored;
-    }
-  } catch (_error) {
-    // Session storage can be disabled; keep the generated ID in memory for this page.
-  }
+  // A duplicated tab inherits sessionStorage. Each document needs its own ID.
   const generated =
     window.crypto?.randomUUID?.() ||
     `client-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
   state.activePresenceClientId = generated;
-  try {
-    sessionStorage.setItem(key, generated);
-  } catch (_error) {
-    // In-memory ID is enough when storage is unavailable.
-  }
   return generated;
 }
 
@@ -6285,6 +6271,7 @@ function continueBrowserBackNavigation() {
 }
 
 function setupPageExitGuards() {
+  window.setInterval(refreshEditing, 20000);
   window.addEventListener("pagehide", () => {
     notifyActiveUsersPresenceLeave();
   });
@@ -6734,9 +6721,36 @@ async function loadPhotosForEntry(entry, options = {}) {
   }
 }
 
+let editingRequest = 0;
+
+async function refreshEditing() {
+  const request = ++editingRequest;
+  const notice = document.querySelector("#editingNotice");
+  const original = state.loadedEntryOriginal;
+  if (!original?.product_id || !state.security?.editing_mode || state.security.editing_mode === "off") {
+    notice.hidden = true;
+    if (!state.editingActive) return;
+  }
+  state.editingActive = Boolean(original?.product_id);
+  try {
+    const status = await requestJson("/api/me/editing", {
+      method: "POST", timeoutMs: 2000, body: JSON.stringify(original || {}),
+      headers: { "Content-Type": "application/json" },
+    });
+    if (request !== editingRequest || !original?.product_id) return;
+    notice.hidden = !status.concurrent && !status.changed;
+    notice.textContent = (status.mode === "warning" ? "⚠ Uwaga! " : "") +
+      (status.changed ? "Wpis zmienił się od wczytania. " : "") +
+      (status.concurrent ? "Ten produkt jest otwarty w innej karcie." : "");
+  } catch {
+    if (request === editingRequest) notice.hidden = true;
+  }
+}
+
 function fillForm(entry, options = {}) {
   state.suppressAutoSearch = true;
   state.loadedEntryOriginal = { ...entry };
+  refreshEditing();
   state.slotFits.clear();
   state.deletedSlots.clear();
   state.slotSources.clear();
@@ -12358,6 +12372,7 @@ async function submitProductForm() {
     ensureSlotUploadsReady();
     setBusy(true, "Sprawdzanie list...");
     await ensureProductListValues();
+    if (state.loadedEntryOriginal?.product_id) await refreshEditing();
     if (pendingSimilarCandidatePrefixes().length) {
       setBusy(false, "");
       openSimilarDecisionModal();
@@ -12486,6 +12501,7 @@ function resetCurrentDraft({ clearOutput = true, status = "" } = {}) {
   window.clearTimeout(state.backgroundFtpLookupTimer);
   window.clearTimeout(state.backgroundFtpPreviewTimer);
   state.loadedEntryOriginal = null;
+  refreshEditing();
   state.lastAutoSearchKey = "";
   applyProductFieldSettings();
   renderSlots();

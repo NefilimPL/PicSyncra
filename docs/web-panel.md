@@ -164,3 +164,7 @@ Panel jest przeznaczony do zaufanej sieci LAN albo VPN. Nie wystawiaj tego panel
 <img width="1272" height="307" alt="Panel webowy" src="https://github.com/user-attachments/assets/24eabef8-57e5-431a-9945-52e14d0eb63b" />
 
 <img width="1249" height="362" alt="Panel webowy" src="https://github.com/user-attachments/assets/16118148-3323-4868-8038-75825fbfa1ca" />
+
+## Równoczesna edycja
+
+W ustawieniach bezpieczeństwa administrator wybiera tryb wyłączony (domyślny), informację lub ostrzeżenie. Panel porównuje pola zapisanego produktu z wczytanym wpisem oraz wykrywa inne karty z tym samym ID. Sprawdza je co 20 sekund i przed wysłaniem. Zamknięcie karty lub zmiana produktu zwalnia obecność. Po utracie sieci wygasa ona po trzech minutach. Komunikat nie blokuje zapisu i nie wykrywa zmian samej zawartości zdjęć.

@@ -288,6 +288,8 @@ function renderSettingsSecurity() {
         Boolean(security.antivirus_scan_uploads),
         "Dotyczy tylko plikow wysylanych przez panel lub rozszerzenie; pliki juz lokalne i pobrane z FTP nie sa ponownie skanowane."
       ),
+      selectField("editing_mode", "Równoczesna edycja produktu", security.editing_mode || "off",
+        [["off", "Wyłączona"], ["info", "Informacja"], ["warning", "Ostrzeżenie"]]),
       checkField(
         "show_active_web_users",
         "Pokaz aktywnych uzytkownikow",
@@ -305,6 +307,7 @@ function renderSettingsSecurity() {
       blocked_upload_extensions: data.get("blocked_upload_extensions"),
       block_executable_uploads: data.has("block_executable_uploads"),
       antivirus_scan_uploads: data.has("antivirus_scan_uploads"),
+      editing_mode: data.get("editing_mode"),
       show_active_web_users: data.has("show_active_web_users"),
     },
   }));
