@@ -1,5 +1,6 @@
 """Advisory photo checks. Only called by the separate preview request."""
 
+from hashlib import file_digest, sha256
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
@@ -51,20 +52,60 @@ def quality_warnings(image, path, rule):
     return warnings
 
 
+def duplicate_signature(image, similarity):
+    normalized = ImageOps.exif_transpose(image).convert("RGBA")
+    digest = sha256()
+    for y in range(0, normalized.height, 128):
+        digest.update(normalized.crop((0, y, normalized.width, min(y + 128, normalized.height))).tobytes())
+    thumb = normalized.resize((32, 32)) if similarity else None
+    return (normalized.size, digest.digest()), thumb
+
+
+def compare_slots(prefix, signature, previous, settings, result):
+    pixels, thumb = signature
+    for other, (other_pixels, other_thumb) in previous.items():
+        if pixels == other_pixels:
+            label = "Duplikat"
+        elif thumb is not None:
+            delta = ImageStat.Stat(ImageChops.difference(thumb, other_thumb)).mean
+            score = 100 * (1 - max(delta) / 255)
+            if score < settings.get("threshold", 98):
+                continue
+            label = f"Podobne zdjęcie ({score:.1f}%)"
+        else:
+            continue
+        result.setdefault(prefix, []).append(f"{label} w slocie {other}.")
+        result.setdefault(other, []).append(f"{label} w slocie {prefix}.")
+    previous[prefix] = signature
+
+
 def check_photos(paths, settings, max_pixels=80_000_000):
     result = {}
+    previous = {}
+    by_content = {}
+    duplicates = settings.get("duplicates") and len(paths) > 1
     for prefix, source in paths.items():
         rule = settings.get("slots", {}).get(prefix, {})
         path = Path(source)
-        if not rule or path.suffix.lower() == ".pdf":
+        if (not duplicates and not rule) or path.suffix.lower() == ".pdf":
             continue
         try:
+            if duplicates:
+                with path.open("rb") as stream:
+                    content = file_digest(stream, "sha256").digest()
+                if content in by_content and not rule:
+                    compare_slots(prefix, by_content[content], previous, settings, result)
+                    continue
             with Image.open(path) as image:
                 if image.width * image.height > max_pixels:
                     raise ValueError("pixel limit")
-                warnings = quality_warnings(image, path, rule)
+                warnings = quality_warnings(image, path, rule) if rule else []
+                if duplicates:
+                    if content not in by_content:
+                        by_content[content] = duplicate_signature(image, settings.get("similarity"))
+                    compare_slots(prefix, by_content[content], previous, settings, result)
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
             warnings = ["Nie można odczytać obrazu do analizy."]
         if warnings:
-            result[prefix] = warnings
+            result.setdefault(prefix, []).extend(warnings)
     return result

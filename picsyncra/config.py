@@ -964,4 +964,10 @@ def normalize_photo_checks(raw):
             rule["formats"] = formats
         if rule:
             slots[str(prefix)] = rule
-    return {"slots": slots}
+    threshold = raw.get("threshold")
+    return {
+        "slots": slots,
+        "duplicates": raw.get("duplicates") is True,
+        "similarity": raw.get("similarity") is True,
+        "threshold": threshold if type(threshold) in (float, int) and 1 <= threshold <= 100 else 98,
+    }

@@ -1454,12 +1454,12 @@ function photoCheckSnapshot() {
   const tokens = {};
   const identities = {};
   for (const {prefix} of state.slots) {
-    if (!rules?.slots?.[prefix] || state.deletedSlots.has(prefix)) continue;
+    if ((!rules?.duplicates && !rules?.slots?.[prefix]) || state.deletedSlots.has(prefix)) continue;
     const file = state.files.get(prefix);
     const token = file ? slotFileToken(file) : selectedPhotoToken(state.loadedPhotos.get(prefix), prefix);
     if (!token) continue;
     tokens[prefix] = token;
-    identities[prefix] = JSON.stringify([token, slotRevision(prefix), rules.slots[prefix]]);
+    identities[prefix] = JSON.stringify([token, slotRevision(prefix), rules.slots?.[prefix]]);
   }
   return { tokens, identities, key: JSON.stringify([identities, rules]) };
 }
@@ -1475,7 +1475,7 @@ async function refreshPhotoChecks() {
   if (checks?.key !== key) {
     const accepted = new Map();
     for (const [prefix, identity] of Object.entries(identities)) {
-      if (checks?.identities[prefix] === identity && checks.accepted.has(prefix)) {
+      if (!state.settings?.photo_checks?.duplicates && checks?.identities[prefix] === identity && checks.accepted.has(prefix)) {
         accepted.set(prefix, checks.accepted.get(prefix));
       }
     }
@@ -1505,7 +1505,7 @@ async function refreshPhotoChecks() {
     const accept = document.createElement("button");
     accept.type = "button";
     accept.className = "secondary-button";
-    accept.textContent = "Akceptuję";
+    accept.textContent = message.includes("w slocie") ? "Zostaw oba" : "Akceptuję";
     accept.addEventListener("click", event => {
       event.stopPropagation();
       checks.accepted.set(prefix, message);

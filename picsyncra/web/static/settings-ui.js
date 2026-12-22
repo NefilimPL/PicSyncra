@@ -992,6 +992,11 @@ function renderSettingsSlots() {
     });
   });
   form.append(
+    settingsFieldGroup("Duplikaty zdjęć",
+      checkField("duplicates", "Porównuj pliki i piksele produktu", state.settings.photo_checks?.duplicates),
+      checkField("similarity", "Uwzględnij też podobieństwo po kompresji", state.settings.photo_checks?.similarity),
+      inputField("threshold", "Próg podobieństwa (%)", state.settings.photo_checks?.threshold ?? 98,
+        {type:"number", min:1, max:100, step:"any"})),
     settingsFieldGroup("Lista slotow", note, similarEnabledRow, list, actionRow(addButton, detectSqlColumnsButton()))
   );
   settingsSaveButton(form, (data) => {
@@ -1014,6 +1019,9 @@ function renderSettingsSlots() {
     return {
       slots,
       photo_checks: {
+        duplicates: data.has("duplicates"),
+        similarity: data.has("similarity"),
+        threshold: Number(data.get("threshold")),
         slots: Object.fromEntries(slotRows.map((row, i) => [
           slots[i].prefix,
           Object.fromEntries([...row.querySelectorAll("details input")].map(input => [
