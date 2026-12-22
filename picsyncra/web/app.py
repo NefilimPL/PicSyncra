@@ -184,6 +184,7 @@ from ..web_data import (
     field_suggestions,
     find_web_similar_file_candidates,
     find_entry_by_identity,
+    product_variants,
     find_pimcore_product_by_ean,
     find_user,
     find_user_by_id,
@@ -6545,6 +6546,17 @@ def create_app() -> FastAPI:
             },
         }
 
+    @app.get("/api/entries/variants")
+    def variants_api(request: Request, name: str, model: str, type_name: str = "") -> Dict[str, Any]:
+        _require_user(request)
+        if not config.normalize_photo_checks(config.CONFIG.get("photo_checks"))["variants"]:
+            raise HTTPException(status_code=404, detail="Widok wariantów jest wyłączony.")
+        variants = product_variants(name, type_name, model)
+        for variant in variants:
+            path = variant.pop("preview_path")
+            variant["thumb_url"] = _versioned_file_url(path, "/api/thumbnail", _file_token(path)) if path else ""
+        return {"variants": variants}
+
     @app.get("/api/entries/search")
     def entries_search(
         request: Request,
@@ -6603,12 +6615,14 @@ def create_app() -> FastAPI:
         source_key = str(source or "all").strip().lower()
         if source_key not in {"all", "local", "ftp", "sql"}:
             raise HTTPException(status_code=400, detail="Nieznane zrodlo zdjec.")
+        presence = {}
         photos = await run_in_threadpool(
             find_product_photos,
             payload if isinstance(payload, dict) else {},
             include_local=source_key in {"all", "local"},
             include_ftp=source_key in {"all", "ftp"},
             include_sql=source_key in {"all", "sql"},
+            source_presence=presence,
         )
         requested_prefixes = {
             item.strip()
@@ -6621,7 +6635,7 @@ def create_app() -> FastAPI:
                 for photo in photos
                 if str(photo.get("prefix") or "") in requested_prefixes
             ]
-        return JSONResponse({"photos": _enrich_photo_payload(photos), "source": source_key})
+        return JSONResponse({"photos": _enrich_photo_payload(photos), "source": source_key, "presence": presence})
 
     @app.post("/api/product-warnings")
     def product_warnings_api(request: Request, payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -6649,8 +6663,13 @@ def create_app() -> FastAPI:
         tokens = payload.get("slot_tokens")
         if not isinstance(tokens, dict) or not allowed.issuperset(tokens):
             raise HTTPException(status_code=400, detail="Niepoprawne sloty.")
-        paths = _image_slot_paths_from_payload(payload)
-        return check_photos(paths, rules, _upload_limits()[1])
+        paths, errors = {}, {}
+        for prefix, token in tokens.items():
+            try:
+                paths[prefix] = _path_from_file_token(str(token))
+            except HTTPException:
+                errors[prefix] = ["Nie można odczytać obrazu. Odśwież zdjęcia."]
+        return {**errors, **check_photos(paths, rules, _upload_limits()[1])}
 
     @app.post("/api/similar-files")
     async def similar_files_api(request: Request) -> JSONResponse:

@@ -70,10 +70,8 @@ from .pimcore_config import (
     PIMCORE_SETTINGS_KEY,
     normalize_pimcore_settings,
 )
-from .slot_utils import normalize_slot_definitions, normalize_sql_column_map
+from .slot_utils import normalize_slot_definitions, normalize_slot_prefix, normalize_sql_column_map
 from .similar_product_files import normalize_similar_file_settings
-
-
 from .product_fields import normalize_product_fields
 from .ocr_settings import OCR_SETTINGS_KEY, normalize_ocr_settings
 from .sql_profiles import additional_sql_profiles
@@ -963,11 +961,12 @@ def normalize_photo_checks(raw):
         if formats:
             rule["formats"] = formats
         if rule:
-            slots[str(prefix)] = rule
+            slots[normalize_slot_prefix(prefix) or str(prefix).strip()] = rule
     threshold = raw.get("threshold")
     return {
         "slots": slots,
         **{key: raw.get(key) is True for key in ("ean_conflict", "unchanged_photos", "last_photo")},
+        "variants": raw.get("variants") is True,
         "duplicates": raw.get("duplicates") is True,
         "similarity": raw.get("similarity") is True,
         "threshold": threshold if type(threshold) in (float, int) and 1 <= threshold <= 100 else 98,

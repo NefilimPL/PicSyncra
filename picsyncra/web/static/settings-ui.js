@@ -992,6 +992,8 @@ function renderSettingsSlots() {
     });
   });
   form.append(
+    settingsFieldGroup("Warianty",
+      checkField("variants", "Pokaż warianty produktu", state.settings.photo_checks?.variants)),
     settingsFieldGroup("Ostrzeżenia produktu",
       checkField("ean_conflict", "EAN innego wpisu", state.settings.photo_checks?.ean_conflict),
       checkField("unchanged_photos", "Zmiana modelu lub koloru bez zmiany zdjęć", state.settings.photo_checks?.unchanged_photos),
@@ -1023,6 +1025,7 @@ function renderSettingsSlots() {
     return {
       slots,
       photo_checks: {
+        variants: data.has("variants"),
         ean_conflict: data.has("ean_conflict"),
         unchanged_photos: data.has("unchanged_photos"),
         last_photo: data.has("last_photo"),

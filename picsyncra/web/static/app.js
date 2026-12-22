@@ -6710,6 +6710,9 @@ async function loadPhotosForEntry(entry, options = {}) {
       if (state.photoLoadRequestId === requestId) {
         setPhotoSourceStatus(source, "done", requestId);
         state.photoSourcesLoaded.add(payload.source || source);
+        if (!partial && state.settings?.photo_checks?.variants) {
+          rememberVariantSources(entry, source, payload.photos || [], payload.presence);
+        }
         const payloadPhotos = partial
           ? (payload.photos || []).filter((photo) => targetPrefixes.has(photo?.prefix))
           : payload.photos || [];
@@ -6837,6 +6840,7 @@ async function loadBootstrap(options = {}) {
     photo_checks: payload.photo_checks,
     similar_file_detection: payload.similar_file_detection,
   };
+  updateVariantsButton();
   rerenderPanelTimestampViews();
   state.csrfToken = payload.csrf_token || state.csrfToken || "";
   showReleaseNotice(payload.release_notice);
@@ -7756,6 +7760,7 @@ function settingsSaveButton(form, buildPayload) {
         body: JSON.stringify(buildPayload(new FormData(form))),
         timeoutMs: 60000,
       });
+      updateVariantsButton();
       if (state.settings.session_invalidated) {
         state.currentUser = null;
         updateAdminUi();
@@ -12349,6 +12354,10 @@ secretRevealForm?.addEventListener("submit", (event) => {
     return;
   }
   closeSecretRevealModal(password);
+});
+
+document.querySelector("#variantsButton")?.addEventListener("click", () => {
+  showVariants().catch(error => { formStatus.textContent = error.message; });
 });
 
 entrySelect.addEventListener("change", () => {
