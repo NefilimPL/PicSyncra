@@ -174,3 +174,5 @@ Po zalogowaniu wybierz Przywróć, Później lub Odrzuć. Przycisk Szkice otwier
 ### Kosz w historii zmian
 
 Administrator włącza ochronę w przetwarzaniu i ustawia retencję oraz limit (domyślnie 30 dni i 10 240 MiB). Przy braku miejsca na kopię zapis zostaje zatrzymany. Kosz obejmuje pliki lokalne zmienione przez WEB od włączenia ochrony. Nie obejmuje archiwalnych operacji ani zdjęć dostępnych wyłącznie na FTP. Opcja Przywróć lokalnie zachowuje bieżący plik w koszu i nie uruchamia synchronizacji. Sprawdź zdjęcie przed osobną synchronizacją produktu.
+
+W koszu zaznacz kopie ręcznie albo odfiltruj identyfikator produktu, operację, użytkownika lub zakres dat i wybierz Zaznacz widoczne. Wybierz po jednej wersji każdego pliku. Podgląd konfliktów zapisuje listę bez zmiany zdjęć. Wznów ją w sekcji Raporty i wznawianie. Zamknięcie okna zatrzymuje partię po bieżącym pliku. Konflikty pozostawiają nowszą wersję bez zmian. Raporty są przechowywane przez czas ustawiony dla kosza.

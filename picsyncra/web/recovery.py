@@ -1,5 +1,6 @@
 """Local WEB photo archive. No FTP, SQL or PIM writes during recovery."""
 import hashlib
+import json
 import os
 import sqlite3
 import tempfile
@@ -88,7 +89,7 @@ def lookup(db, key):
     return row
 
 
-def restore(web, key, username):
+def restore(web, key, username, checkpoint=None):
     with local_changes:
         with database(web) as db:
             row = lookup(db, key)
@@ -107,6 +108,8 @@ def restore(web, key, username):
             archive(web, [(row["slot"], path, staged)], uuid.uuid4().hex, username, row["product_id"])
             if version(path) != row["expected"]:
                 raise HTTPException(409, "Konflikt wersji.")
+            if checkpoint:
+                checkpoint(version(staged))
             os.replace(staged, path)
         finally:
             staged.unlink(missing_ok=True)
@@ -132,3 +135,74 @@ def register(app, web):
             raise HTTPException(507, "Nie udało się zabezpieczyć lub odtworzyć pliku.") from exc
         web.refresh_file_index()
         return result
+
+    @app.get("/api/recovery/batches")
+    def batches(request: Request):
+        web._require_admin(request)
+        with database(web) as db:
+            rows = db.execute("SELECT report FROM recovery_batches ORDER BY created DESC")
+            return {"items": [json.loads(row[0]) for row in rows]}
+
+    @app.post("/api/recovery/batches")
+    def preview(request: Request, body: dict):
+        web._require_admin(request)
+        ids = body.get("ids")
+        if not isinstance(ids, list) or not ids or not all(isinstance(k, str) for k in ids):
+            raise HTTPException(400, "Wybierz kopie.")
+        items = []
+        paths = set()
+        with database(web) as db:
+            for key in dict.fromkeys(ids):
+                row = lookup(db, key)
+                if row["path"] in paths:
+                    raise HTTPException(400, "Wybierz tylko jedną wersję każdego pliku.")
+                paths.add(row["path"])
+                current = version(target(web, row["path"]))
+                items.append(dict(id=key, file=row["path"], product_id=row["product_id"],
+                                  local="ready" if current == row["expected"] else "conflict",
+                                  ftp="not_requested", sql="not_requested", pim="not_requested"))
+            report = dict(id=uuid.uuid4().hex, items=items, created=time.time(),
+                          remaining=sum(item["local"] == "ready" for item in items))
+            db.execute("INSERT INTO recovery_batches VALUES (?,?,?)",
+                       (report["id"], report["created"], json.dumps(report)))
+        return report
+
+    @app.post("/api/recovery/batches/{batch}/next")
+    def advance(request: Request, batch: str):
+        user = web._require_admin(request)
+        with local_changes:
+            with database(web) as db:
+                row = db.execute("SELECT report FROM recovery_batches WHERE id=?", (batch,)).fetchone()
+                if not row:
+                    raise HTTPException(404, "Brak partii.")
+                report = json.loads(row[0])
+            if not report["remaining"]:
+                return report
+            item = next(i for i in report["items"] if i["local"] == "ready")
+
+            def persist():
+                with database(web) as db:
+                    db.execute("UPDATE recovery_batches SET report=? WHERE id=?", (json.dumps(report), batch))
+
+            def checkpoint(planned):
+                # If the server stops after replace, the next request can recognize our write.
+                item["planned"] = planned
+                persist()
+
+            try:
+                if item.get("planned") != version(target(web, item["file"])):
+                    restore(web, item["id"], user["username"], checkpoint)
+                item["local"] = "restored"
+            except HTTPException as exc:
+                if exc.status_code == 403:
+                    raise
+                item["local"] = "conflict" if exc.status_code == 409 else "error"
+                item["detail"] = exc.detail
+            except (OSError, sqlite3.Error, ValueError):
+                item.update(local="error", detail="Błąd zabezpieczenia lub zapisu pliku.")
+            item.pop("planned", None)
+            report["remaining"] -= 1
+            persist()
+        if item["local"] == "restored":
+            web.refresh_file_index()
+        return report

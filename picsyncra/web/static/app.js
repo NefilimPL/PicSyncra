@@ -7742,7 +7742,7 @@ function settingsSaveButton(form, buildPayload) {
       state.ftpEnabled = state.settings.ftp?.enabled !== false;
       state.processing = state.settings.processing || state.processing || {};
       globalThis.webDrafts?.start();
-  globalThis.setupRecovery?.();
+      globalThis.setupRecovery?.();
       state.security = state.settings.security || state.security || {};
       state.productFields = state.settings.product_fields || state.productFields || {};
       rerenderPanelTimestampViews();

@@ -36,7 +36,10 @@ def continuity_db(root, *, draft_days=None, recovery_days=None):
             db.execute("""CREATE TABLE IF NOT EXISTS archive(
                 id TEXT PRIMARY KEY, operation TEXT, username TEXT, product_id TEXT, slot TEXT,
                 path TEXT, created REAL, version TEXT, expected TEXT, content BLOB)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS recovery_batches(
+                id TEXT PRIMARY KEY, created REAL, report TEXT)""")
             if recovery_days:
+                db.execute("DELETE FROM recovery_batches WHERE created<?", (time.time() - recovery_days * 86400,))
                 db.execute("DELETE FROM archive WHERE created<?", (time.time() - recovery_days * 86400,))
             if draft_days:
                 db.execute("DELETE FROM drafts WHERE updated<?", (time.time() - draft_days * 86400,))
