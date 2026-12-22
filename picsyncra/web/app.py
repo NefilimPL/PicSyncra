@@ -132,7 +132,7 @@ from ..workflow_utils import build_product_directory, parse_slot_filename, sanit
 from . import upload_staging
 from .active_clients import ActiveClientRegistry
 from .process_progress import ProcessProgressGate
-from .process_api import ProcessApiDependencies, build_process_router
+from .process_api import ProcessApiDependencies, build_process_router, build_bulk_router
 from .process_models import (
     ProcessFormSnapshot as _ProcessFormSnapshot,
     QueuedUploadFile as _QueuedUploadFile,
@@ -7797,9 +7797,11 @@ def create_app() -> FastAPI:
         grants = (list(catalog.CATALOG_PERMISSIONS) if user.get("role") == "admin"
                   else catalog.catalog_grants(user.get("catalog_permissions")))
         if (config.CONFIG.get("web_catalog") is not True or not user.get("enabled")
-                or "read" not in grants or permission not in grants):
+                or user.get("locked") or "read" not in grants or permission not in grants):
             raise HTTPException(403, "Brak dostępu do katalogu lub operacji.")
         return user, grants
+
+    app.include_router(build_bulk_router(catalog_user, lambda: _PROCESS_QUEUE))
 
     @app.get("/api/products/access")
     def catalog_access(request: Request):

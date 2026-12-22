@@ -1602,8 +1602,15 @@ def catalog_entries():
         yield entry_to_payload(_entry_from_record(record))
 
 
-def catalog_version(entry):
-    return hashlib.sha256(json.dumps(entry, sort_keys=True).encode()).hexdigest()
+def catalog_version(entry, files=None):
+    revisions = {}
+    for key, path in (files or {}).items():
+        try:
+            stat = catalog_local_file(path).stat()
+            revisions[key] = (path.name, stat.st_size, stat.st_mtime_ns)
+        except OSError:
+            revisions[key] = None
+    return hashlib.sha256(json.dumps([entry, revisions], sort_keys=True).encode()).hexdigest()
 
 
 def catalog_files(entry, index):
@@ -1635,7 +1642,7 @@ def catalog_local_file(path):
 
 
 def catalog_slots():
-    return {normalize_slot_prefix(item["prefix"]) for item in config.CONFIG.get(SLOT_DEFS_KEY, [])
+    return {normalize_slot_prefix(item["prefix"]) or item["prefix"] for item in config.CONFIG.get(SLOT_DEFS_KEY, [])
             if item.get("prefix")}
 
 
@@ -1659,7 +1666,7 @@ def catalog_page(*, q="", author="", date="", missing=False, errors=False, no_ea
         user, when = event.get("user", ""), event.get("time", "")
         if author.casefold() not in user.casefold() or not when.startswith(date):
             continue
-        details = event.get("details") or {}
+        details = event.get("details") if isinstance(event.get("details"), dict) else {}
         failed = []
         for key in ("ftp", "sql", "pimcore"):
             status = details.get(key)
@@ -1678,6 +1685,7 @@ def catalog_page(*, q="", author="", date="", missing=False, errors=False, no_ea
     for entry, user, when, failed in matches[(page - 1) * size:page * size]:
         files = catalog_files(entry, index)
         items.append(dict(entry, author=user, time=when, errors=failed, version=catalog_version(entry),
+                          photo_version=catalog_version(entry, files),
                           missing=None if files is None else sorted(slots.difference(files)),
                           thumbnail=any(p.suffix.lower() in IMAGE_PREVIEW_EXTENSIONS
                                         for p in (files or {}).values())))

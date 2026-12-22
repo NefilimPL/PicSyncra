@@ -820,6 +820,15 @@
         <button class="secondary-button">Szukaj</button>
       </form>
       <div id="catalogStatus" role="status"></div>
+      <div class="catalog-actions">
+        <span id="catalogCount"></span>
+        <button id="catalogAll" class="secondary-button">Zaznacz stronę</button>
+        <button id="catalogClear" class="ghost-button">Wyczyść wybór</button>
+        <button class="secondary-button" data-bulk="check" hidden>Kontrola</button>
+        <button class="secondary-button" data-bulk="download" hidden>ZIP</button>
+        <button class="secondary-button" data-bulk="export" hidden>Excel</button>
+      </div>
+      <section id="catalogReport" aria-live="polite"></section>
       <div id="catalogRows"></div>
       <footer>
         <button class="secondary-button" id="catalogPrev">Poprzednia</button>

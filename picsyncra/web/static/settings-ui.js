@@ -1,6 +1,7 @@
 // Classic script: definitions only; shared application state is initialized by app.js.
 
 function renderSettingsApp() {
+  window.dispatchEvent(new Event("catalog-access"));
   const s = state.settings;
   const form = document.createElement("form");
   form.className = "settings-form";

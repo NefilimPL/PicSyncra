@@ -18,6 +18,9 @@
 #catalog footer { justify-content: center; }
 #catalog input { width: auto; max-width: 100%; }
 #catalog input[type=search] { flex: 1 1 230px; }
+#catalogReport { max-height: 22vh; overflow: auto; white-space: pre-line; }
+#catalogReport > * { margin-right: 12px; }
+#catalog [hidden], #catalogOpen[hidden] { display: none; }
 #catalogRows { overflow: auto; min-height: 64px; }
 #catalogRows label {
   display: grid;
