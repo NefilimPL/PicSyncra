@@ -168,3 +168,7 @@ Panel jest przeznaczony do zaufanej sieci LAN albo VPN. Nie wystawiaj tego panel
 ## Cofanie zmian w slotach WEB
 
 Kliknij ↶ w prawym dolnym rogu zdjęcia lub pustego slotu po usunięciu. Zamianę lub przeniesienie cofniesz jednym kliknięciem. Gdy przycisk jest nieaktywny, jego opis wskaże slot z nowszą zmianą. Historia znika po zmianie produktu, wyczyszczeniu formularza lub przyjęciu zadania przez kolejkę. Błąd zgłoszenia zachowuje historię. Administrator ustala limit w ustawieniach slotów (domyślnie 20 operacji na formularz, 0 wyłącza, maksymalnie 100).
+
+### Wklejanie zdjęcia
+
+Kliknij podgląd slotu lub przejdź do niego klawiszem Tab i wklej jeden obraz (Ctrl+V). Obraz zastępuje zawartość wskazanego slotu. Możesz to cofnąć przyciskiem ↶. Jeśli przeglądarka nie przekazuje obrazu, przeciągnij plik lub użyj przycisku wyboru pliku. Administrator może wyłączyć wklejanie w ustawieniach slotów.

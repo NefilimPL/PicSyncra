@@ -906,6 +906,13 @@ function renderSettingsSlots() {
     "Nazwa w web jest tylko etykieta slotu. ID trafia do EAN_ID, nazwa w pliku jest zapisywana literalnie po usunieciu znakow niedozwolonych, a pole SQL sluzy do aktualizacji bazy.";
   const list = document.createElement("div");
   const addButton = document.createElement("button");
+  const pasteRow = document.createElement("label");
+  const pasteEnabled = document.createElement("input");
+  pasteEnabled.type = "checkbox";
+  pasteEnabled.name = "slot_paste";
+  pasteEnabled.checked = state.settings.web_display?.slot_paste !== false;
+  pasteRow.className = "check-row";
+  pasteRow.append(pasteEnabled, "Wklejanie obrazu do aktywnego slotu");
   const undoRow = document.createElement("label");
   const undoLimit = document.createElement("input");
   undoLimit.type = "number";
@@ -984,7 +991,7 @@ function renderSettingsSlots() {
     });
   });
   form.append(
-    settingsFieldGroup("Lista slotow", note, undoRow, similarEnabledRow, list, actionRow(addButton, detectSqlColumnsButton()))
+    settingsFieldGroup("Lista slotow", note, undoRow, pasteRow, similarEnabledRow, list, actionRow(addButton, detectSqlColumnsButton()))
   );
   settingsSaveButton(form, (data) => {
     const slotRows = [...form.querySelectorAll(".slot-settings-row")];
@@ -1005,7 +1012,10 @@ function renderSettingsSlots() {
     });
     return {
       slots,
-      web_display: {slot_undo_limit: Number(data.get("slot_undo_limit"))},
+      web_display: {
+        slot_undo_limit: Number(data.get("slot_undo_limit")),
+        slot_paste: data.has("slot_paste"),
+      },
       "similar_file_detection": {
         enabled: data.has("similar_files_enabled"),
         slot_prefixes: selectedSimilarSlotPrefixes(slotRows),

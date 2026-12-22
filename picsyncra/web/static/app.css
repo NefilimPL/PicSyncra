@@ -3365,6 +3365,11 @@ button.slot-badge.on:hover {
   color: var(--text);
 }
 
+.slot-card[tabindex]:focus {
+  outline: 3px solid #148c89;
+  outline-offset: 2px;
+}
+
 .slot-preview-actions {
   position: absolute;
   inset: 0;

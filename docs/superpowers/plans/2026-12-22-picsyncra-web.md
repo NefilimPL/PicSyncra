@@ -86,11 +86,11 @@
 
 **Pliki** — `static/app.js`, `static/slot-ui.js`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_slot_paste.py`. Wklejony tekst trafia do pola nazwy. Obraz bez wskazanego slotu niczego nie zmienia. Zastąpienie można cofnąć.
-- [ ] Uruchom `python -m pytest -q tests/test_web_slot_paste.py --tb=short` przed zmianą.
-- [ ] Obsłuż zdarzenie `paste` dla jednego obrazu w aktywnym slocie przez ten sam mechanizm co upuszczenie pliku. Przy wielu obrazach poproś o wybór jednego. Nie przechwytuj klawiszy globalnie.
-- [ ] Powtórz testy. Sprawdź zrzut ekranu, PNG z przezroczystością i panel LAN przez HTTP. Zachowaj dotychczasowe przeciąganie jako rozwiązanie przy braku danych schowka.
-- [ ] Zapisz wynik odbioru 2B i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_slot_paste.py`. Wklejony tekst trafia do pola nazwy. Obraz bez wskazanego slotu niczego nie zmienia. Zastąpienie można cofnąć.
+- [x] Uruchom `python -m pytest -q tests/test_web_slot_paste.py --tb=short` przed zmianą.
+- [x] Obsłuż zdarzenie `paste` dla jednego obrazu w aktywnym slocie przez ten sam mechanizm co upuszczenie pliku. Przy wielu obrazach poproś o wybór jednego. Nie przechwytuj klawiszy globalnie.
+- [x] Powtórz testy. Sprawdź zrzut ekranu, PNG z przezroczystością i panel LAN przez HTTP. Zachowaj dotychczasowe przeciąganie jako rozwiązanie przy braku danych schowka.
+- [x] Zapisz wynik odbioru 2B i przygotuj osobną zmianę.
 
 ### 2C. Lupa
 
@@ -253,3 +253,4 @@
 |---|---|---|---|
 | 1A | — | — | Do rozpoczęcia |
 | 2A | 22.12.2026 dev-etap2 | Chrome, 2 testy. Zamiana, opóźniona wysyłka, limit, reset i błąd zgłoszenia | Do pilotażu |
+| 2B | 22.12.2026 dev-etap2 | Chrome, HTTP bez bezpiecznego kontekstu. Syntetyczny schowek, przezroczysty PNG, wiele obrazów, cofanie. Fizyczny schowek LAN do próby | Do pilotażu |

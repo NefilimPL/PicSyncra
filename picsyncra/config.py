@@ -96,6 +96,8 @@ def normalize_web_display_settings(value: object) -> dict[str, str | int]:
     name = str(candidate or "UTC").strip()
     options = {}
     if isinstance(value, dict):
+        if isinstance(value.get("slot_paste"), bool):
+            options["slot_paste"] = value["slot_paste"]
         limit = value.get("slot_undo_limit")
         if type(limit) is int and 0 <= limit <= 100:
             options["slot_undo_limit"] = limit

@@ -1222,6 +1222,23 @@ function createSlotNode(slot) {
       preview.appendChild(controls);
     }
 
+    if (state.settings?.web_display?.slot_paste !== false) {
+      node.tabIndex = 0;
+      node.setAttribute("aria-label", slot.prefix + " — wklej obraz ze schowka");
+      node.addEventListener("paste", event => {
+        if (!node.contains(document.activeElement)) return;
+        const images = Array.from(event.clipboardData?.files || []).filter(file => file.type.startsWith("image/"));
+        if (!images.length) return;
+        event.preventDefault();
+        if (images.length > 1) {
+          formStatus.textContent = "Wybierz jeden obraz i wklej go ponownie.";
+          return;
+        }
+        assignFilesFromSlot(slot.prefix, images, { replaceStart: true });
+        slotGrid.querySelector(`[data-slot-prefix="${slot.prefix}"]`)?.focus({preventScroll: true});
+      });
+    }
+
     node.addEventListener("dragstart", (event) => {
       const assignment = getSlotAssignment(slot.prefix);
       if (!assignment) {
