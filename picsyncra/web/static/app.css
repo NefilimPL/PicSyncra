@@ -3365,6 +3365,33 @@ button.slot-badge.on:hover {
   color: var(--text);
 }
 
+.slot-zoom-options,
+.slot-zoom-options label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.slot-zoom-options select,
+.slot-zoom-options input {
+  width: auto;
+  min-height: 0;
+  padding: 3px;
+}
+
+.slot-zoom-lens {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1000;
+  object-fit: contain;
+  box-sizing: border-box;
+  background: white;
+  border: 1px solid #148c89;
+  border-radius: 8px;
+  box-shadow: 0 6px 24px #0003;
+}
+
 .slot-card[tabindex]:focus {
   outline: 3px solid #148c89;
   outline-offset: 2px;

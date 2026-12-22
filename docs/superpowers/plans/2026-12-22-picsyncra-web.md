@@ -96,11 +96,11 @@
 
 **Pliki** — `static/slot-ui.js`, `static/preferences.js`, `static/app.css`, `preferences.py`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_slot_zoom.py`. Po szybkim przejściu między slotami spóźniona odpowiedź dla A nie pokazuje się nad B.
-- [ ] Uruchom `python -m pytest -q tests/test_web_slot_zoom.py --tb=short` przed zmianą.
-- [ ] Pobieraj większy podgląd dopiero po zatrzymaniu kursora. Dodaj ustawienia włączenia, opóźnienia i powiększenia. Anuluj podgląd przy przeciąganiu i zmianie źródła.
-- [ ] Powtórz testy. Sprawdź cztery krawędzie ekranu, źródło FTP, brak pliku i całkowite wyłączenie pobierania przy wyłączonej lupie.
-- [ ] Zapisz wynik odbioru 2C i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_slot_zoom.py`. Po szybkim przejściu między slotami spóźniona odpowiedź dla A nie pokazuje się nad B.
+- [x] Uruchom `python -m pytest -q tests/test_web_slot_zoom.py --tb=short` przed zmianą.
+- [x] Pobieraj większy podgląd dopiero po zatrzymaniu kursora. Dodaj ustawienia włączenia, opóźnienia i powiększenia. Anuluj podgląd przy przeciąganiu i zmianie źródła.
+- [x] Powtórz testy. Sprawdź cztery krawędzie ekranu, źródło FTP, brak pliku i całkowite wyłączenie pobierania przy wyłączonej lupie.
+- [x] Zapisz wynik odbioru 2C i przygotuj osobną zmianę.
 
 ### 3A. Ocena jakości
 
@@ -254,3 +254,4 @@
 | 1A | — | — | Do rozpoczęcia |
 | 2A | 22.12.2026 dev-etap2 | Chrome, 2 testy. Zamiana, opóźniona wysyłka, limit, reset i błąd zgłoszenia | Do pilotażu |
 | 2B | 22.12.2026 dev-etap2 | Chrome, HTTP bez bezpiecznego kontekstu. Syntetyczny schowek, przezroczysty PNG, wiele obrazów, cofanie. Fizyczny schowek LAN do próby | Do pilotażu |
+| 2C | 22.12.2026 dev-etap2 | Chrome, 4 krawędzie, spóźniona atrapa FTP, brak obrazu i wyłączenie. Integracja z 1B pozostaje otwarta | Do pilotażu |

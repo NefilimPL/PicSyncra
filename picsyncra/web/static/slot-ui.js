@@ -911,6 +911,7 @@ function updateOcrSlotIndicator(card, selectedFile, loadedPhoto) {
 }
 
 function updateSlotPreview(prefix) {
+  globalThis.slotZoom?.cancel(prefix);
   const card = slotGrid.querySelector(`[data-slot-prefix="${prefix}"]`);
   if (!card) {
     renderSlots();
@@ -1063,6 +1064,7 @@ function createSlotNode(slot) {
     const fitButton = document.createElement("button");
     const openButton = document.createElement("button");
     const clearButton = document.createElement("button");
+    globalThis.slotZoom?.bind(preview, slot.prefix);
     node.dataset.slotPrefix = slot.prefix;
     node.dataset.activeSource = selectedSlotSource(slot.prefix, loadedPhoto) || "";
     updateOcrSlotIndicator(node, selectedFile, loadedPhoto);
@@ -1304,6 +1306,7 @@ function createSlotNode(slot) {
 }
 
 function renderSlot(prefix) {
+  globalThis.slotZoom?.cancel(prefix);
   const slot = (state.slots || []).find((item) => String(item.prefix) === String(prefix));
   const existing = slotGrid.querySelector(`[data-slot-prefix="${prefix}"]`);
   if (!slot || !existing) {
@@ -1330,6 +1333,7 @@ function renderSlotsExceptPendingUserEdits(prefixes = null) {
 }
 
 function renderSlots(slots = state.slots) {
+  globalThis.slotZoom?.configure();
   slotGrid.textContent = "";
   state.slots = slots;
   slotCount.textContent = `${slots.length} pol`;

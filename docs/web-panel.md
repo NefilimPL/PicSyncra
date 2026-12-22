@@ -172,3 +172,7 @@ Kliknij ↶ w prawym dolnym rogu zdjęcia lub pustego slotu po usunięciu. Zamia
 ### Wklejanie zdjęcia
 
 Kliknij podgląd slotu lub przejdź do niego klawiszem Tab i wklej jeden obraz (Ctrl+V). Obraz zastępuje zawartość wskazanego slotu. Możesz to cofnąć przyciskiem ↶. Jeśli przeglądarka nie przekazuje obrazu, przeciągnij plik lub użyj przycisku wyboru pliku. Administrator może wyłączyć wklejanie w ustawieniach slotów.
+
+### Lupa
+
+Włącz Lupę nad slotami, wybierz opóźnienie (150, 400 lub 800 ms) i powiększenie (2×, 3× lub 4×). Zatrzymaj kursor nad zdjęciem. Przeciąganie lub opuszczenie podglądu zamyka lupę. Domyślnie jest wyłączona. Na gałęzi etapu 2 ustawienia są lokalne dla konta w przeglądarce. Bez logowania obowiązują w tej przeglądarce.
