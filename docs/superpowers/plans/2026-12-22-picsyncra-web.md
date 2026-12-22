@@ -244,7 +244,7 @@
 
 ## Próby etapu 4
 
-- [x] Zestaw odbiorowy oraz testy rejestru, wyników, ponawiania, kolejki, FTP, konfiguracji i SQLite.
+- [x] Migracja i odtworzenie testowej kopii SQLite z 3dbcbef. Zestaw odbiorowy oraz testy rejestru, wyników, ponawiania, kolejki, FTP, konfiguracji i SQLite.
 - [x] Chrome z atrapami API. Enter w nazwie i kolorze, przeciąganie między slotami, PODOBNE, zgłoszenie formularza bez EAN i nieaktywna edycja PIM bez EAN.
 - [x] Zmiana konta, odczyt, restart magazynu, wyłączanie funkcji i odmowa ponowienia po zmianie uprawnień.
 - [ ] Próba stanowiskowa z operatorem i administratorem przed udostępnieniem zespołowi.
@@ -261,4 +261,4 @@
 | 1A | — | — | Do rozpoczęcia |
 | 4A | 2026-12-22 dev-etap4 | 12 testów rejestru, 17 regresji, Chrome z atrapą API | Do próby stanowiskowej |
 | 4B | 2026-12-22 dev-etap4 | 2 testy SQLite i Chrome z atrapą API, odczyt i zmiana konta | Do próby stanowiskowej |
-| 4C | 2026-12-22 dev-etap4 | Łącznie 477 testów i 46 podtestów, 1 pominięty (symlink Windows). Chrome z atrapami API | Do próby stanowiskowej |
+| 4C | 2026-12-22 dev-etap4 | Łącznie 478 testów i 46 podtestów, 1 pominięty (symlink Windows). Chrome z atrapami API | Do próby stanowiskowej |

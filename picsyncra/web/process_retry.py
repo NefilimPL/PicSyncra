@@ -149,6 +149,7 @@ class RetryService:
         files = self._verify(owner, stage, data)
         if check:
             return {"count": len(files)}
+        data = dict(data, files=files)
         retry_id = secrets.token_hex(8)
         reservation = reserve()
         try:
@@ -158,43 +159,80 @@ class RetryService:
                 if not changed:
                     reservation.release()
                     return {"job_id": conn.execute("SELECT retry_id FROM web_process_retries" + where, key).fetchone()[0]}
-
-            def run(identifier, cancelled):
-                self._run(owner, identifier, stage, dict(data, files=files), cancelled)
-
-            queue.submit(reservation, retry_id, run)
+                conn.execute("""
+                    INSERT INTO web_retry_queue(retry_id,owner_id,stage,manifest)
+                    VALUES (?,?,?,?)
+                """, (retry_id, owner, stage, json.dumps(data)))
+            self._enqueue(queue, reservation, retry_id, owner, stage, data)
         except Exception:
             reservation.release()
             with self.inbox.store.connection() as conn:
+                conn.execute("DELETE FROM web_retry_queue WHERE retry_id=?", (retry_id,))
                 conn.execute("UPDATE web_process_retries SET retry_id=NULL" + where +
                              " AND retry_id=?", (*key, retry_id))
             raise
         return {"job_id": retry_id}
 
+    def _enqueue(self, queue, reservation, retry_id, owner, stage, data):
+        def run(identifier, cancelled):
+            self._run(owner, identifier, stage, data, cancelled)
+        queue.submit(reservation, retry_id, run)
+
+    def restore(self, queue):
+        with self.inbox.store.connection() as conn:
+            rows = conn.execute("SELECT * FROM web_retry_queue ORDER BY rowid").fetchall()
+        for row in rows:
+            identifier, owner, stage = row["retry_id"], row["owner_id"], row["stage"]
+            data = json.loads(row["manifest"])
+            if not row["started"]:
+                reservation = None
+                try:
+                    reservation = queue.reserve(owner, restoring=True)
+                    self._enqueue(queue, reservation, identifier, owner, stage, data)
+                    continue
+                except Exception as exc:
+                    if reservation:
+                        reservation.release()
+                    log_error(f"Nie wznowiono zadania {identifier}: {exc}")
+            # A started transfer may have committed before the process stopped.
+            self.inbox.record(dict(id=identifier, owner_id=owner, retry_stage=stage,
+                                   entry={"product_id": data["product_id"]}, status="failed"))
+
     def _run(self, owner, identifier, stage, data, cancelled):
         job = dict(id=identifier, owner_id=owner, retry_stage=stage,
                    entry={"product_id": data["product_id"]}, status="failed")
         try:
-            files = self._verify(owner, stage, data)
+            with self.inbox.store.connection() as conn:
+                claimed = conn.execute("""
+                    UPDATE web_retry_queue SET started=1
+                    WHERE retry_id=? AND owner_id=? AND started=0
+                """, (identifier, owner)).rowcount
+        except Exception as exc:
+            log_error(f"Nie uruchomiono ponowienia {identifier}: {exc}")
+            return
+        if not claimed:
+            return
+        try:
             if cancelled.is_set():
                 return
             if stage == "ftp":
                 with tempfile.TemporaryDirectory() as folder:
-                    names = []
-                    for item in files:
-                        copy = Path(folder) / item["filename"]
-                        shutil.copyfile(item["path"], copy)
+                    for item in data["files"]:
+                        source = Path(item["path"]).resolve(strict=True)
+                        if not source.is_relative_to(Path(self.root()).resolve(strict=True)) or source.name != item["filename"]:
+                            return
+                        copy = Path(folder) / source.name
+                        shutil.copyfile(source, copy)
                         if _digest(copy) != item["digest"]:
                             return
-                        names.append(copy.name)
-                    cfg = self.config()
-                    if (cancelled.is_set() or not self.allowed(owner)
-                            or not cfg.get("enable_ftp_update", True) or _target(cfg, stage) != data["target"]):
-                        return
-                    result = self.upload(cfg["ftp"], folder, names)
-                    if result.get("error") or result.get("uploaded") != len(names):
-                        return
+                        self._verify(owner, stage, dict(data, files=[item]))
+                        if cancelled.is_set():
+                            return
+                        result = self.upload(self.config()["ftp"], folder, [copy.name])
+                        if result.get("error") or result.get("uploaded") != 1:
+                            return
             else:
+                files = self._verify(owner, stage, data)
                 result = self.sql(SimpleNamespace(ean=data["ean"],
                                   saved_files=[SimpleNamespace(**item) for item in files]))
                 if result.get("error") or not result.get("updated"):

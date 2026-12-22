@@ -5704,6 +5704,10 @@ def create_app() -> FastAPI:
         cleanup_web_upload_cache(force=True)
         _restore_pending_process_jobs()
         try:
+            make_retry_service().restore(_PROCESS_QUEUE)
+        except Exception as exc:
+            log_error(f"Nie odtworzono ponowień: {exc}")
+        try:
             _prune_live_events_if_due(force=True)
         except Exception as exc:
             log_error(f"WEB observability pruning failed: {exc}\n{traceback.format_exc()}")
@@ -7981,8 +7985,10 @@ def create_app() -> FastAPI:
                 and security["web_retry"] and security["web_notifications"])
 
     def retry_service(request: Request):
-        owner = notification_owner(request)
-        return owner, RetryService(
+        return notification_owner(request), make_retry_service()
+
+    def make_retry_service():
+        return RetryService(
             Notifications(observability_store()), lambda: config.CONFIG,
             lambda pid: find_entry_by_identity(product_id=pid), retry_allowed,
             lambda: settings.l, remote_names,

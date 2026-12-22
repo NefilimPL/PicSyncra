@@ -3445,6 +3445,19 @@ function processJobIsActive(job = {}) {
 const bell = document.querySelector("#notificationBell");
 const inbox = document.querySelector("#notificationPanel");
 let inboxGeneration = 0;
+let jobGeneration = 0;
+
+function clearAccountResults() {
+  clearInbox();
+  jobGeneration++;
+  closeProcessAlert();
+  processAlertEntry.textContent = "";
+  processAlertMessage.textContent = "";
+  state.processJobs.clear();
+  state.acknowledgedProcessAlerts.clear();
+  if (state.processJobsController) state.processJobsController.activeJob = null;
+  if (formStatus.textContent.startsWith("Zadanie w tle")) formStatus.textContent = "";
+}
 
 function clearInbox() {
   inboxGeneration++;
@@ -3472,12 +3485,12 @@ function notificationAction(row, title, action) {
 
 async function refreshInbox() {
   const owner = state.currentUser?.id;
-  if (!owner || state.security.web_notifications === false) return clearInbox();
+  if (!owner || document.hidden || state.security.web_notifications === false) return clearInbox();
   const generation = ++inboxGeneration;
   try {
     const data = await requestJson("/api/me/notifications", { cache: "no-store" });
     if (generation !== inboxGeneration) return;
-    if (data.owner_id !== owner || state.currentUser?.id !== owner) return clearInbox();
+    if (data.owner_id !== owner || state.currentUser?.id !== owner) return clearAccountResults();
     const unread = data.items.filter(item => !item.read).length;
     bell.hidden = false;
     bell.textContent = unread ? `🔔 ${unread}` : "🔔";
@@ -3507,11 +3520,18 @@ async function refreshInbox() {
       inbox.append(row);
     }
   } catch {
-    if (generation === inboxGeneration) clearInbox();
+    if (generation === inboxGeneration) clearAccountResults();
   }
 }
 
-window.addEventListener("pagehide", clearInbox);
+window.addEventListener("pagehide", clearAccountResults);
+window.addEventListener("storage", event => {
+  if (event.key === "picsyncra-logout") clearAccountResults();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) clearAccountResults();
+  else refreshInbox();
+});
 window.addEventListener("focus", refreshInbox);
 window.setInterval(() => {
   if (!document.hidden && !inbox.matches(":popover-open")) refreshInbox();
@@ -3716,10 +3736,11 @@ function renderProcessQueue(payload = state.processQueue) {
 }
 
 async function fetchProcessJobs({ activeJob } = {}) {
+  const generation = jobGeneration;
   const payload = await requestJson("/api/process-jobs/active");
   const previousJobId = activeJob?.job_id || "";
   const activeJobIds = new Set((payload.jobs || []).map((job) => job.job_id));
-  if (previousJobId && !activeJobIds.has(previousJobId)) {
+  if (previousJobId && activeJob.username === state.currentUser?.username && !activeJobIds.has(previousJobId)) {
     try {
       payload.completedJob = await requestJson(
         `/api/process-jobs/${encodeURIComponent(previousJobId)}`
@@ -3732,7 +3753,7 @@ async function fetchProcessJobs({ activeJob } = {}) {
       };
     }
   }
-  return payload;
+  return generation === jobGeneration && !document.hidden ? payload : {jobs: []};
 }
 
 function renderProcessJobs(payload = {}) {
@@ -3790,7 +3811,9 @@ function trackProcessJob(job = {}) {
 }
 
 async function loadRecentProcessJobs() {
+  const generation = jobGeneration;
   const payload = await requestJson("/api/process-jobs?limit=10");
+  if (generation !== jobGeneration || document.hidden) return;
   for (const job of payload.jobs || []) {
     if (processJobIsActive(job)) {
       trackProcessJob(job);
@@ -6822,6 +6845,7 @@ async function refreshEditing() {
     notice.textContent = (status.mode === "warning" ? "⚠ Uwaga! " : "") +
       (status.changed ? "Wpis zmienił się od wczytania. " : "") +
       (status.concurrent ? "Ten produkt jest otwarty w innej karcie." : "");
+    return status;
   } catch {
     if (request === editingRequest) notice.hidden = true;
   }
@@ -12453,7 +12477,19 @@ async function submitProductForm() {
     ensureSlotUploadsReady();
     setBusy(true, "Sprawdzanie list...");
     await ensureProductListValues();
-    if (state.loadedEntryOriginal?.product_id) await refreshEditing();
+    if (state.loadedEntryOriginal?.product_id) {
+      const original = state.loadedEntryOriginal;
+      const status = await refreshEditing();
+      if (original !== state.loadedEntryOriginal) {
+        setBusy(false, "Formularz się zmienił. Sprawdź dane przed zapisem.");
+        return;
+      }
+      if (status?.mode === "warning" && status.changed &&
+          !window.confirm("Wpis zmienił się od wczytania. Czy mimo to zapisać swoje zmiany?")) {
+        setBusy(false, "Wstrzymano zapis. Sprawdź nowszy wpis.");
+        return;
+      }
+    }
     if (pendingSimilarCandidatePrefixes().length) {
       setBusy(false, "");
       openSimilarDecisionModal();
@@ -12709,7 +12745,12 @@ logoutButton.addEventListener("click", async () => {
     return;
   }
   state.navigationGuardBypass = true;
-  clearInbox();
+  clearAccountResults();
+  try {
+    localStorage.setItem("picsyncra-logout", String(Date.now()));
+  } catch {
+    // Visibility and account checks also work when storage is disabled.
+  }
   await fetch("/api/logout", {
     method: "POST",
     headers: {

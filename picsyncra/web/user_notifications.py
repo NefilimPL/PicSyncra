@@ -44,6 +44,9 @@ class Notifications:
                     (owner_id,job_id,stage,product_id,message,created) VALUES (?,?,?,?,?,?)
                 """, (job["owner_id"], job["id"], stage, product_id, message, created))
 
+            if job.get("retry_stage"):
+                conn.execute("DELETE FROM web_retry_queue WHERE retry_id=? AND owner_id=?",
+                             (job["id"], job["owner_id"]))
             for stage, data in (manifest or {}).items():
                 conn.execute("""
                     INSERT OR IGNORE INTO web_process_retries

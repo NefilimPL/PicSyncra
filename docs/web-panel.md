@@ -167,7 +167,7 @@ Panel jest przeznaczony do zaufanej sieci LAN albo VPN. Nie wystawiaj tego panel
 
 ## Równoczesna edycja
 
-W ustawieniach bezpieczeństwa administrator wybiera tryb wyłączony (domyślny), informację lub ostrzeżenie. Panel porównuje pola zapisanego produktu z wczytanym wpisem oraz wykrywa inne karty z tym samym ID. Sprawdza je co 20 sekund i przed wysłaniem. Zamknięcie karty lub zmiana produktu zwalnia obecność. Po utracie sieci wygasa ona po trzech minutach. Komunikat nie blokuje zapisu i nie wykrywa zmian samej zawartości zdjęć.
+W ustawieniach bezpieczeństwa administrator wybiera tryb wyłączony (domyślny), informację lub ostrzeżenie. Panel porównuje pola zapisanego produktu z wczytanym wpisem oraz wykrywa inne karty z tym samym ID. Sprawdza je co 20 sekund i przed wysłaniem. Zamknięcie karty lub zmiana produktu zwalnia obecność. Po utracie sieci wygasa ona po trzech minutach. Sama obecność drugiej karty nie blokuje zapisu. W trybie ostrzeżenia, jeśli pola wpisu uległy zmianie, można kontynuować zapis lub wrócić do formularza. Zmiany samej zawartości zdjęć nie są wykrywane przez tę kontrolę.
 
 ## Powiadomienia o zadaniach
 
@@ -179,4 +179,4 @@ Wybierz „Sprawdź FTP” lub „Sprawdź SQL”. Po weryfikacji możesz ponowi
 
 - FTP sprawdza aktualny katalog na serwerze. Wysyła tylko brakujące pliki bez potwierdzonego sukcesu. Istniejące pliki, w tym potencjalnie niepełne, wymagają sprawdzenia przez operatora. Błąd odczytu katalogu uniemożliwia ponowienie.
 - SQL można ponowić dla zdjęć, gdy błąd wystąpił przed pierwszą próbą zapisu. Panel nie powtarza usuwania ani poleceń o nieznanym wyniku.
-- Zmiana produktu, zdjęcia, konfiguracji celu lub uprawnień może uniemożliwić ponowienie. Dwukrotne zgłoszenie tego samego etapu wskazuje jedno zadanie.
+- Zmiana produktu, zdjęcia, konfiguracji celu lub uprawnień może uniemożliwić ponowienie. Dwukrotne zgłoszenie tego samego etapu wskazuje jedno zadanie. Po restarcie panel wznawia oczekujące ponowienia. Jeśli wysyłka już się rozpoczęła, informuje o niepewnym wyniku i nie wysyła automatycznie po raz drugi.

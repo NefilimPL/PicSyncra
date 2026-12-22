@@ -181,3 +181,63 @@ def test_sql_before_write_only_and_worker_rechecks_permissions(tmp_path):
         allowed[0] = can_run
         run(job_id, threading.Event())
         assert update.call_count == index
+
+
+def test_retry_restart_and_change_between_transfers(tmp_path):
+    import threading
+    from picsyncra.sqlite_store import SqliteStore
+    from picsyncra.web.user_notifications import Notifications
+    from picsyncra.web.process_retry import RetryService, build_manifest, transfer_version
+
+    product = dict(product_id="P1", ean="5901234567890")
+    paths = [tmp_path / f"5901234567890_0{n}_A.jpg" for n in (1, 2)]
+    for path in paths:
+        path.write_bytes(b"photo")
+    config = {"ftp": {"host": "test"}}
+    ftp = dict(error="unknown", upload_outcomes={p.name:"unknown" for p in paths},
+               input_version=transfer_version(paths, config, "ftp"))
+    result = dict(saved_files=[dict(path=str(p), filename=p.name, prefix=p.name.split("_")[1])
+                               for p in paths], ftp=ftp)
+    manifest = build_manifest(product, result, config)
+    remote = set()
+    sent = []
+
+    def upload(cfg, folder, names):
+        sent.extend(names)
+        remote.add("5901234567890_02.jpg")
+        return {"uploaded": len(names)}
+
+    def service():
+        inbox = Notifications(SqliteStore(str(tmp_path / "jobs.db")))
+        return RetryService(inbox, lambda: config, lambda pid: product, lambda owner: True,
+                            lambda: tmp_path, lambda cfg: remote, upload, Mock())
+
+    first = service()
+    queue = Mock()
+    first.inbox.record(dict(owner_id="a", id="j", status="completed", result=result), manifest)
+    accepted = first.submit("a", "j", "ftp", queue, Mock())
+    restarted = service()
+    queue = Mock()
+    restarted.restore(queue)
+    _, identifier, run = queue.submit.call_args.args
+    assert identifier == accepted["job_id"]
+    run(identifier, threading.Event())
+    assert sent == [paths[0].name]
+    assert restarted.inbox.list("a")[0]["job_id"] == identifier
+    queue = Mock()
+    service().restore(queue)
+    queue.submit.assert_not_called()
+
+    # An interrupted external write must not run again on restart.
+    restored = service()
+    restored.inbox.record(dict(owner_id="a", id="k", status="completed", result=result), manifest)
+    interrupted = restored.submit("a", "k", "ftp", queue, Mock())["job_id"]
+    _, _, stale = queue.submit.call_args.args
+    with restored.inbox.store.connection() as conn:
+        conn.execute("UPDATE web_retry_queue SET started=1 WHERE retry_id=?", (interrupted,))
+    queue = Mock()
+    service().restore(queue)
+    queue.submit.assert_not_called()
+    stale(interrupted, threading.Event())
+    assert sent == [paths[0].name]
+    assert "Nie potwierdzono" in restored.inbox.list("a")[0]["message"]
