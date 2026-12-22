@@ -9,7 +9,7 @@ from picsyncra.web.app import app
 
 SERVICE_MODULES = tuple((Path(__file__).parents[1] / "picsyncra" / "services").glob("*.py"))
 DESKTOP_FTP_PREVIEW_MODULE = Path(__file__).parents[1] / "picsyncra" / "desktop_ftp_preview.py"
-ROUTE_SNAPSHOT_SHA256 = "e79bbd07982e87a509853e8daeecf770169ebb513f5f703b4cc1755deb14acde"
+ROUTE_SNAPSHOT_SHA256 = "e4bf29ee0abd15db628721701a02f5131a8c73ff48ae502d3b2e15611cf378f5"
 WEB_STATIC_DIRECTORY = Path(__file__).parents[1] / "picsyncra" / "web" / "static"
 
 
