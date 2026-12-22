@@ -967,6 +967,7 @@ def normalize_photo_checks(raw):
     threshold = raw.get("threshold")
     return {
         "slots": slots,
+        **{key: raw.get(key) is True for key in ("ean_conflict", "unchanged_photos", "last_photo")},
         "duplicates": raw.get("duplicates") is True,
         "similarity": raw.get("similarity") is True,
         "threshold": threshold if type(threshold) in (float, int) and 1 <= threshold <= 100 else 98,

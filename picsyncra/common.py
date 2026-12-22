@@ -266,9 +266,9 @@ G = str
 B = ""
 
 DEFAULT_CONFIG.setdefault(SLOT_DEFS_KEY, DEFAULT_SLOT_DEFS)
+DEFAULT_CONFIG.setdefault("photo_checks", {})
 DEFAULT_CONFIG.setdefault(
     SIMILAR_FILE_DETECTION_KEY,
-    "photo_checks",
     {"enabled": False, "slot_prefixes": []},
 )
 DEFAULT_CONFIG.setdefault(

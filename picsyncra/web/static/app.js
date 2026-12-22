@@ -6212,7 +6212,39 @@ function hasPendingUserChanges() {
   );
 }
 
+function scheduleProductWarnings() {
+  const output = document.querySelector("#productWarnings");
+  if (!output) return;
+  const rules = state.settings?.photo_checks;
+  const enabled = rules?.ean_conflict || rules?.unchanged_photos || rules?.last_photo;
+  const body = enabled ? JSON.stringify({
+    ...formPayload(),
+    has_photos: Boolean(state.files.size || state.loadedPhotos.size),
+    photos_changed: hasPendingSlotChanges(),
+  }) : "";
+  const key = JSON.stringify([body, rules]);
+  if (state.warningKey === key) return;
+  state.warningKey = key;
+  clearTimeout(state.warningTimer);
+  output.hidden = true;
+  output.textContent = "";
+  if (!body) return;
+  state.warningTimer = setTimeout(async () => {
+    try {
+      const result = await requestJson("/api/product-warnings", {
+        method: "POST", headers: {"Content-Type": "application/json"}, body,
+      });
+      if (state.warningKey !== key) return;
+      output.textContent = result.warnings.join(" ");
+      output.hidden = !output.textContent;
+    } catch {
+      if (state.warningKey === key) state.warningKey = null;
+    }
+  }, 250);
+}
+
 function updateSubmitButtonState() {
+  scheduleProductWarnings();
   if (!submitButton || submitButton.dataset.busy === "1") {
     return;
   }

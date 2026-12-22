@@ -992,6 +992,10 @@ function renderSettingsSlots() {
     });
   });
   form.append(
+    settingsFieldGroup("Ostrzeżenia produktu",
+      checkField("ean_conflict", "EAN innego wpisu", state.settings.photo_checks?.ean_conflict),
+      checkField("unchanged_photos", "Zmiana modelu lub koloru bez zmiany zdjęć", state.settings.photo_checks?.unchanged_photos),
+      checkField("last_photo", "Usunięcie ostatniego zdjęcia", state.settings.photo_checks?.last_photo)),
     settingsFieldGroup("Duplikaty zdjęć",
       checkField("duplicates", "Porównuj pliki i piksele produktu", state.settings.photo_checks?.duplicates),
       checkField("similarity", "Uwzględnij też podobieństwo po kompresji", state.settings.photo_checks?.similarity),
@@ -1019,6 +1023,9 @@ function renderSettingsSlots() {
     return {
       slots,
       photo_checks: {
+        ean_conflict: data.has("ean_conflict"),
+        unchanged_photos: data.has("unchanged_photos"),
+        last_photo: data.has("last_photo"),
         duplicates: data.has("duplicates"),
         similarity: data.has("similarity"),
         threshold: Number(data.get("threshold")),

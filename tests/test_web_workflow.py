@@ -665,3 +665,22 @@ class WebWorkflowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_optional_ean_and_advisories_do_not_change_integration_validation():
+    import pytest
+    from picsyncra.services.pimcore_service import validate_ean
+    from picsyncra.web_workflow import product_warnings
+
+    form = WebProductForm("A", "B", "C", "red", ean="")
+    assert validate_product_form(form, {"ean": {"required": False}}) == []
+    with pytest.raises(ValueError):
+        validate_ean(form.ean)
+    original = {"product_id": "a", "model": "C", "color1": "red"}
+    changed = dict(original, model="D", color1="blue", ean="5901234567890")
+    rules = {"ean_conflict": True, "unchanged_photos": True, "last_photo": True}
+    assert not product_warnings(changed, original, "b", {}, True, False)
+    assert len(product_warnings(changed, original, "b", rules, True, False)) == 2
+    assert not product_warnings(changed, original, "a", rules, True, True)
+    assert len(product_warnings(original, original, "", rules, False, True)) == 1
+    assert not product_warnings(original, original, "", rules, False, False)

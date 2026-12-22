@@ -158,6 +158,7 @@ from ..web_image_import import (
     filename_from_url,
 )
 from ..web_workflow import (
+    product_warnings,
     WebProductForm,
     WebUploadedSlot,
     effective_product_form,
@@ -6621,6 +6622,22 @@ def create_app() -> FastAPI:
                 if str(photo.get("prefix") or "") in requested_prefixes
             ]
         return JSONResponse({"photos": _enrich_photo_payload(photos), "source": source_key})
+
+    @app.post("/api/product-warnings")
+    def product_warnings_api(request: Request, payload: Dict[str, Any]) -> Dict[str, Any]:
+        _require_user(request)
+        rules = config.normalize_photo_checks(config.CONFIG.get("photo_checks"))
+        ean = str(payload.get("ean") or "").strip()
+        product_id = str(payload.get("product_id") or "").strip()
+        owner = original = None
+        if rules["ean_conflict"] and len(ean) == 13 and ean.isdigit():
+            owner = find_entry_by_identity(ean=ean)
+        if rules["unchanged_photos"] and product_id:
+            original = find_entry_by_identity(product_id=product_id)
+        return {"warnings": product_warnings(
+            payload, original, (owner or {}).get("product_id"), rules,
+            bool(payload.get("has_photos")), bool(payload.get("photos_changed")),
+        )}
 
     @app.post("/api/photo-checks")
     def photo_checks_api(request: Request, payload: Dict[str, Any]) -> Dict[str, Any]:

@@ -1454,7 +1454,7 @@ function photoCheckSnapshot() {
   const tokens = {};
   const identities = {};
   for (const {prefix} of state.slots) {
-    if ((!rules?.duplicates && !rules?.slots?.[prefix]) || state.deletedSlots.has(prefix)) continue;
+    if (!rules?.duplicates && !rules?.slots?.[prefix]) continue;
     const file = state.files.get(prefix);
     const token = file ? slotFileToken(file) : selectedPhotoToken(state.loadedPhotos.get(prefix), prefix);
     if (!token) continue;
