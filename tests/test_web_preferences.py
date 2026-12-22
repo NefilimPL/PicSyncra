@@ -28,7 +28,8 @@ def test_same_browser_separate_accounts_and_second_device(client):
     device = TestClient(web.app, headers={"test-user": "a"})
     assert device.get(URL).json()["theme"] == "dark"
     client.headers["test-user"] = "a"
-    assert client.put(URL, json={}).json()["theme"] == "light"
+    assert client.put(URL, json={}).status_code == 200
+    assert client.get(URL).json()["theme"] == "light"
     assert client.get(URL).json()["configured"] is True
 
 
@@ -37,3 +38,23 @@ def test_no_shared_preferences_without_auth(client, monkeypatch):
     monkeypatch.setattr(web, "_auth_enabled", lambda: False)
     assert client.get(URL).status_code == 403
     assert client.put(URL, json={}).status_code == 403
+
+
+def test_migration_from_v17_keeps_product_indexes(tmp_path, monkeypatch):
+    from picsyncra import sqlite_store
+
+    path = str(tmp_path / "old.db")
+    store = sqlite_store.SqliteStore(path)
+    store.initialize()
+    with store.connection() as conn:
+        conn.execute("DROP TABLE web_preferences")
+        conn.execute("DELETE FROM schema_version WHERE version > 17")
+        conn.execute("INSERT OR IGNORE INTO schema_version VALUES (17, '2026-12-22')")
+        conn.execute("PRAGMA user_version=17")
+    monkeypatch.setattr(sqlite_store, "_migrate_product_entry_search_keys",
+                        lambda conn: pytest.fail("unnecessary product migration"))
+    restored = sqlite_store.SqliteStore(path)
+    restored.initialize()
+    with restored.connection() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM web_preferences").fetchone()[0] == 0
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"

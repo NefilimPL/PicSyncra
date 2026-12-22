@@ -31,7 +31,7 @@ import zipfile
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from .preferences import Preferences, preferences_for
+from .preferences import preferences_for, read_preferences
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.requests import ClientDisconnect
@@ -5902,8 +5902,18 @@ def create_app() -> FastAPI:
         return JSONResponse(preferences_for(preference_owner(request)), headers={"Cache-Control": "no-store"})
 
     @app.put("/api/me/preferences")
-    def put_preferences(request: Request, values: Preferences):
-        return preferences_for(preference_owner(request), values)
+    async def put_preferences(request: Request):
+        owner = await run_in_threadpool(preference_owner, request)
+        values = await read_preferences(request)
+        await run_in_threadpool(preferences_for, owner, values)
+        return {"ok": True}
+
+    @app.post("/api/me/preferences/validate")
+    async def validate_local_preferences(request: Request):
+        if _auth_enabled():
+            raise HTTPException(403, "Wymagany zapis na koncie.")
+        await read_preferences(request)
+        return {"ok": True}
 
     @app.get("/api/bootstrap")
     def bootstrap(request: Request) -> Dict[str, Any]:

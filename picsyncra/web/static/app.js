@@ -6820,7 +6820,7 @@ async function loadBootstrap(options = {}) {
   serverInfo.textContent = payload.processed_dir;
   logoutButton.hidden = !payload.auth_enabled;
   state.currentUser = payload.current_user || null;
-  personalPreferences.load(payload.auth_enabled).catch(showError);
+  personalPreferences.load(payload.auth_enabled, state.currentUser?.id).catch(showError);
   applyPimcoreRuntimeCapabilities(payload.pimcore);
   updateAdminUi();
   applyTimingDetailsVisibility();
@@ -12615,7 +12615,7 @@ logoutButton.addEventListener("click", async () => {
     return;
   }
   state.navigationGuardBypass = true;
-  personalPreferences.clear();
+  personalPreferences.logout();
   await fetch("/api/logout", {
     method: "POST",
     headers: {

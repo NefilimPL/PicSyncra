@@ -5090,3 +5090,84 @@ body[data-theme="dark"] .pimcore-runtime-conflict input {
   overflow: auto;
   max-width: 75vw;
 }
+
+#preferencesDialog {
+  width: min(440px, 94vw);
+  padding: 22px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+#preferencesDialog::backdrop { background: rgb(12 24 22 / 18%); }
+#preferencesForm { display: grid; gap: 14px; }
+#preferencesForm > * { min-width: 0; margin: 0; }
+#preferencesForm [hidden] { display: none; }
+#preferencesForm label:not([hidden]) { display: flex; align-items: center; gap: 12px; }
+#preferencesForm label:has(select) { display: grid; grid-template-columns: 100px 1fr; }
+#preferencesForm button[type=submit] { background: #245548; color: white; }
+#preferencesForm label:has(input[type=file]):not([hidden]) { display: grid; }
+#preferencesForm :is(select, input) { min-width: 0; max-width: 100%; accent-color: var(--accent); }
+#preferencesForm input[type=color] { padding: 2px; width: 72px; }
+#preferencesForm input[type=checkbox] { width: auto; }
+#preferencesForm .form-actions { display: flex; flex-wrap: wrap; }
+#preferencesError { color: var(--error); }
+#preferencesError:empty { display: none; }
+
+#personalBackground {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background: center / cover no-repeat;
+}
+
+#personalBackground[data-mode=solid] { background-color: var(--first); }
+#personalBackground:is([data-mode=gradient], [data-mode=particles], [data-mode=waves], [data-mode=aurora]) {
+  background-image: linear-gradient(125deg, var(--first), var(--second));
+}
+
+#personalBackground:is([data-mode=particles], [data-mode=waves], [data-mode=aurora])::before {
+  content: "";
+  position: absolute;
+  inset: -15%;
+}
+
+#personalBackground[data-mode=aurora]::before {
+  background: radial-gradient(ellipse at 30% 75%, var(--second), transparent 55%),
+    radial-gradient(ellipse at 80% 30%, var(--first), transparent 55%),
+    linear-gradient(50deg, transparent 30%, #ffffff99, transparent 70%);
+}
+
+#personalBackground[data-mode=waves]::before {
+  background: repeating-radial-gradient(ellipse at 25% 120%, transparent 0 42px, #ffffff50 56px, transparent 72px);
+}
+
+#personalBackground[data-mode=particles]::before {
+  background: radial-gradient(circle, #fffc 2px, transparent 3px) 0 0 / 84px 79px,
+    radial-gradient(circle, #fff8 1px, transparent 2px) 25px 9px / 51px 67px;
+}
+
+#personalBackground[data-running=true]::before {
+  animation: backgroundDrift 14s ease-in-out infinite alternate;
+}
+
+@keyframes backgroundDrift {
+  from { transform: translate(-6%, 5%); }
+  to { transform: translate(6%, -6%); }
+}
+
+#personalBackground[data-mode]:not([data-mode=default]) ~ .workspace .slots-section {
+  background: transparent;
+}
+
+#personalBackground[data-mode]:not([data-mode=default]) ~ .workspace .slots-section > .section-heading {
+  background: var(--surface);
+  padding: 10px;
+  border-radius: 8px;
+}
+
+.topnav { flex-wrap: wrap; }

@@ -4,9 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PicSyncra Web</title>
-    <link rel="stylesheet" href="/static/app.css?v=20261204-ocr-layout">
+    <link rel="stylesheet" href="/static/app.css?v=20261222-backgrounds">
   </head>
   <body class="app-screen">
+    <div id="personalBackground" aria-hidden="true"></div>
     <header class="topbar">
       <div class="topbar-brand">
         <button id="githubStatusButton" type="button" class="github-status-button" title="Informacje o repozytorium GitHub" aria-label="Informacje o repozytorium GitHub">
@@ -81,7 +82,26 @@
           <select name="theme"><option value="light">Jasny</option><option value="dark">Ciemny</option></select>
         </label>
         <button type="button" id="legacyTheme" hidden>Użyj poprzedniego motywu przeglądarki</button>
+        <label>Tło panelu
+          <select name="background">
+            <option value="default">Domyślne</option>
+            <option value="solid">Jednolity kolor</option>
+            <option value="gradient">Gradient</option>
+            <option value="aurora">Zorza</option>
+            <option value="waves">Fale</option>
+            <option value="particles">Cząsteczki</option>
+            <option value="image">Własny obraz</option>
+          </select>
+        </label>
+        <label hidden>Kolor główny <input type="color" name="color"></label>
+        <label hidden>Drugi kolor <input type="color" name="secondary"></label>
+        <label hidden>JPG, PNG lub WEBP do 1,5 MB, 4096 px na bok i 10 MP
+          <input type="file" name="picture" accept="image/jpeg,image/png,image/webp">
+        </label>
+        <label hidden>Intensywność <input type="range" name="intensity" min="0" max="100"></label>
+        <label hidden><input type="checkbox" name="motion"> Animuj, jeśli system zezwala na ruch</label>
         <p id="preferencesScope"></p>
+        <strong id="preferencesError" role="alert"></strong>
         <div class="form-actions">
           <button type="submit">Zapisz</button>
           <button type="reset" class="secondary-button">Przywróć domyślne</button>
@@ -822,7 +842,8 @@
     <script src="/static/slot-ui.js?v=20261221-similar-enabled-slots"></script>
     <script src="/static/settings-ui.js?v=20261204-slot-ocr"></script>
     <script src="/static/ocr-tester-ui.js?v=20261204-slot-ocr"></script>
-    <script src="/static/preferences.js?v=20261222-account"></script>
-    <script src="/static/app.js?v=20261222-account"></script>
+    <script src="/static/backgrounds.js?v=20261222-effects"></script>
+    <script src="/static/preferences.js?v=20261222-effects"></script>
+    <script src="/static/app.js?v=20261222-preferences"></script>
   </body>
 </html>
