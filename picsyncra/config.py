@@ -70,7 +70,7 @@ from .pimcore_config import (
     PIMCORE_SETTINGS_KEY,
     normalize_pimcore_settings,
 )
-from .slot_utils import normalize_slot_definitions, normalize_sql_column_map
+from .slot_utils import normalize_slot_definitions, normalize_slot_prefix, normalize_sql_column_map
 from .similar_product_files import normalize_similar_file_settings
 from .product_fields import normalize_product_fields
 from .ocr_settings import OCR_SETTINGS_KEY, normalize_ocr_settings
@@ -89,14 +89,40 @@ def available_display_time_zones() -> list[str]:
     return ["UTC", *sorted(zone for zone in zones if zone != "UTC")]
 
 
-def normalize_web_display_settings(value: object) -> dict[str, str]:
+def normalize_web_display_settings(value: object) -> dict[str, object]:
     """Return the supported global web display settings."""
 
     candidate = value.get("time_zone") if isinstance(value, dict) else None
     name = str(candidate or "UTC").strip()
-    return {
+    options = {}
+    if isinstance(value, dict):
+        if isinstance(value.get("slot_paste"), bool):
+            options["slot_paste"] = value["slot_paste"]
+        limit = value.get("slot_undo_limit")
+        if type(limit) is int and 0 <= limit <= 100:
+            options["slot_undo_limit"] = limit
+    display: dict[str, object] = {
+        **options,
         "time_zone": name if name in available_display_time_zones() else "UTC"
     }
+    # This section is also returned to operators by /api/bootstrap.
+    help_settings = value.get("help") if isinstance(value, dict) else None
+    if isinstance(help_settings, dict):
+        slots = {}
+        raw_slots = help_settings.get("slots")
+        if isinstance(raw_slots, dict):
+            for prefix, guidance in raw_slots.items():
+                if not isinstance(prefix, str) or not isinstance(guidance, dict):
+                    continue
+                texts = {}
+                for key in ("hint", "example"):
+                    text = guidance.get(key)
+                    if isinstance(text, str) and text.strip():
+                        texts[key] = text.strip()[:240]
+                if texts and prefix.strip():
+                    slots[normalize_slot_prefix(prefix) or prefix.strip()] = texts
+        display["help"] = {"enabled": help_settings.get("enabled") is not False, "slots": slots}
+    return display
 
 
 def _active_sqlite_store():
@@ -269,6 +295,13 @@ def _normalize_processing_settings(raw_settings):
         "convert_enabled": bool(raw.get("convert_enabled", defaults.get("convert_enabled", False))),
         "target_format": target_format,
         "upload_processing_mode": upload_processing_mode,
+        "recovery_enabled": bool(raw.get("recovery_enabled", False)),
+        "recovery_days": _int_value("recovery_days", 1, 3650),
+        "recovery_mb": _int_value("recovery_mb", 1, 1048576),
+        "drafts_enabled": bool(raw.get("drafts_enabled", False)),
+        "draft_delay": _int_value("draft_delay", 1, 120),
+        "draft_days": _int_value("draft_days", 1, 365),
+        "draft_mb": _int_value("draft_mb", 1, 1048576),
         "show_timing_details": bool(
             raw.get("show_timing_details", defaults.get("show_timing_details", False))
         ),
@@ -334,6 +367,9 @@ def _normalize_security_settings(raw_settings):
         "antivirus_scan_uploads": bool(
             raw.get("antivirus_scan_uploads", defaults.get("antivirus_scan_uploads", False))
         ),
+        "web_retry": bool(raw.get("web_retry", True)),
+        "web_notifications": bool(raw.get("web_notifications", True)),
+        "editing_mode": raw.get("editing_mode") if raw.get("editing_mode") in ("info", "warning") else "off",
         "show_active_web_users": bool(
             raw.get("show_active_web_users", defaults.get("show_active_web_users", False))
         ),
@@ -362,6 +398,7 @@ def _merge_raw_config(raw_config, config_copy):
     config_copy[w] = raw_config.get(w, config_copy[w])
     config_copy[ft] = raw_config.get(ft, config_copy[ft])
     config_copy[u] = raw_config.get(u, config_copy[u])
+    config_copy["web_catalog"] = raw_config.get("web_catalog") is True
     config_copy[LOCAL_FILE_INDEX_KEY] = raw_config.get(
         LOCAL_FILE_INDEX_KEY, config_copy.get(LOCAL_FILE_INDEX_KEY, True)
     )
@@ -415,6 +452,7 @@ def _merge_raw_config(raw_config, config_copy):
     raw_slot_defs = raw_config.get(SLOT_DEFS_KEY, config_copy.get(SLOT_DEFS_KEY))
     slot_defs, _ = normalize_slot_definitions(raw_slot_defs)
     config_copy[SLOT_DEFS_KEY] = slot_defs
+    config_copy["photo_checks"] = normalize_photo_checks(raw_config.get("photo_checks"))
     config_copy[SIMILAR_FILE_DETECTION_KEY] = normalize_similar_file_settings(
         raw_config.get(SIMILAR_FILE_DETECTION_KEY), slot_defs
     )
@@ -550,6 +588,7 @@ def load_config(interactive=I):
                 ft: config_copy[ft],
                 u: config_copy[u],
                 SLOT_DEFS_KEY: config_copy.get(SLOT_DEFS_KEY),
+                "photo_checks": normalize_photo_checks(config_copy.get("photo_checks")),
                 SIMILAR_FILE_DETECTION_KEY: normalize_similar_file_settings(
                     config_copy.get(SIMILAR_FILE_DETECTION_KEY),
                     config_copy.get(SLOT_DEFS_KEY, []),
@@ -557,6 +596,7 @@ def load_config(interactive=I):
                 SQL_COLUMN_MAP_KEY: config_copy.get(SQL_COLUMN_MAP_KEY),
                 SQL_AVAILABLE_COLUMNS_KEY: config_copy.get(SQL_AVAILABLE_COLUMNS_KEY),
                 SQL_PROFILES_KEY: _saved_sql_profiles(config_copy, {}, {}),
+                "web_catalog": False,
                 LOCAL_FILE_INDEX_KEY: config_copy.get(LOCAL_FILE_INDEX_KEY, True),
                 AUTO_CONTENT_FIT_KEY: bool(
                     config_copy.get(AUTO_CONTENT_FIT_KEY, False)
@@ -617,6 +657,7 @@ def load_config(interactive=I):
         config_copy[w] = raw_config.get(w, config_copy[w])
         config_copy[ft] = raw_config.get(ft, config_copy[ft])
         config_copy[u] = raw_config.get(u, config_copy[u])
+        config_copy["web_catalog"] = raw_config.get("web_catalog") is True
         config_copy[LOCAL_FILE_INDEX_KEY] = raw_config.get(
             LOCAL_FILE_INDEX_KEY, config_copy.get(LOCAL_FILE_INDEX_KEY, True)
         )
@@ -670,6 +711,7 @@ def load_config(interactive=I):
         raw_slot_defs = raw_config.get(SLOT_DEFS_KEY, config_copy.get(SLOT_DEFS_KEY))
         slot_defs, _ = normalize_slot_definitions(raw_slot_defs)
         config_copy[SLOT_DEFS_KEY] = slot_defs
+        config_copy["photo_checks"] = normalize_photo_checks(raw_config.get("photo_checks"))
         config_copy[SIMILAR_FILE_DETECTION_KEY] = normalize_similar_file_settings(
             raw_config.get(SIMILAR_FILE_DETECTION_KEY), slot_defs
         )
@@ -857,6 +899,7 @@ def save_config(config, raw_config=None, preserve_secrets=None):
         ft: config.get(ft, True),
         u: config.get(u, True),
         SLOT_DEFS_KEY: slot_defs,
+        "photo_checks": normalize_photo_checks(config.get("photo_checks")),
         SIMILAR_FILE_DETECTION_KEY: normalize_similar_file_settings(
             config.get(SIMILAR_FILE_DETECTION_KEY), slot_defs
         ),
@@ -866,6 +909,7 @@ def save_config(config, raw_config=None, preserve_secrets=None):
             config.get(SQL_AVAILABLE_COLUMNS_KEY, [])
         ),
         SQL_PROFILES_KEY: _saved_sql_profiles(config, raw_config, preserve_secrets),
+        "web_catalog": config.get("web_catalog") is True,
         LOCAL_FILE_INDEX_KEY: bool(config.get(LOCAL_FILE_INDEX_KEY, True)),
         AUTO_CONTENT_FIT_KEY: bool(config.get(AUTO_CONTENT_FIT_KEY, False)),
         PROCESSING_SETTINGS_KEY: _normalize_processing_settings(
@@ -936,3 +980,34 @@ def initialize_config(interactive=I):
     CONFIG.clear()
     CONFIG.update(loaded)
     return CONFIG
+
+
+def normalize_photo_checks(raw):
+    raw = raw if isinstance(raw, dict) else {}
+    slots = {}
+    rules = raw.get("slots")
+    for prefix, values in (rules.items() if isinstance(rules, dict) else ()):
+        if not isinstance(values, dict):
+            continue
+        rule = {}
+        for key in ("width", "height", "max_kb", "min_ratio", "max_ratio"):
+            value = values.get(key)
+            if type(value) in (float, int) and 0 < value <= 1e9:
+                rule[key] = value
+        for key in ("brightness", "blur", "margins", "background"):
+            if values.get(key) is True:
+                rule[key] = True
+        formats = str(values.get("formats") or "").strip()[:100]
+        if formats:
+            rule["formats"] = formats
+        if rule:
+            slots[normalize_slot_prefix(prefix) or str(prefix).strip()] = rule
+    threshold = raw.get("threshold")
+    return {
+        "slots": slots,
+        **{key: raw.get(key) is True for key in ("ean_conflict", "unchanged_photos", "last_photo")},
+        "variants": raw.get("variants") is True,
+        "duplicates": raw.get("duplicates") is True,
+        "similarity": raw.get("similarity") is True,
+        "threshold": threshold if type(threshold) in (float, int) and 1 <= threshold <= 100 else 98,
+    }

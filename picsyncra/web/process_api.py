@@ -17,6 +17,7 @@ from .process_queue import MaintenanceInProgress, OwnerQueueLimit, ProcessQueueF
 class ProcessApiDependencies:
     current_user: Callable[[Request], str]
     queue: Any = None
+    retry_service: Callable | None = None
     stage_form: Callable[[Request], Awaitable[Any]] | None = None
     cache_scope: Callable[[Request, str], str] | None = None
     job_store: Callable[..., dict[str, Any]] | None = None
@@ -44,6 +45,72 @@ def _reserve_process_capacity(queue: Any, cache_scope: str) -> Any:
             detail="Kolejka przetwarzania jest pelna. Sprobuj ponownie za chwile.",
             headers={"Retry-After": str(max(1, int(retry_after or 2)))},
         ) from exc
+
+
+def build_bulk_router(catalog_user, queue_provider):
+    from fastapi.responses import FileResponse
+    from . import bulk
+
+    router = APIRouter(prefix="/api/products/bulk")
+
+    def get_job(request, job_id):
+        user, grants = catalog_user(request)
+        job = bulk.read(user["id"], job_id)
+        if job["action"] not in grants:
+            raise HTTPException(403, "Brak uprawnienia do operacji.")
+        return job
+
+    def submit(owner, action, scope):
+        queue = queue_provider()
+        reservation = _reserve_process_capacity(queue, owner)
+        try:
+            job = bulk.prepare(owner, action, scope)
+            queue.submit(reservation, job["id"], lambda _, cancel: bulk.run(job, cancel))
+            return {"id": job["id"]}
+        except Exception:
+            reservation.release()
+            raise
+
+    @router.post("")
+    def start(request: Request, action: str, scope: dict[str, str]):
+        if action not in bulk.ACTIONS:
+            raise HTTPException(422, "Operacja niedostępna.")
+        user, _ = catalog_user(request, action)
+        return submit(user["id"], action, scope)
+
+    @router.get("/{job_id}")
+    def report(request: Request, job_id: str):
+        job = get_job(request, job_id)
+        report = {key: job[key] for key in ("id", "status", "results", "action", "missing")}
+        report["remaining"] = [pid for pid in job["scope"] if pid not in job["results"]]
+        return report
+
+    @router.post("/{job_id}/retry")
+    def retry(request: Request, job_id: str):
+        job = get_job(request, job_id)
+        if job["status"] in ("queued", "running"):
+            raise HTTPException(409, "Partia w toku.")
+        return submit(job["owner"], job["action"], bulk.failed(job))
+
+    @router.post("/{job_id}/cancel")
+    def cancel(request: Request, job_id: str):
+        job = get_job(request, job_id)
+        if job["status"] in ("queued", "running") and queue_provider().cancel(job_id):
+            if job["status"] == "queued":
+                job["status"] = "cancelled"
+                bulk.save(job)
+        return {"id": job_id}
+
+    @router.get("/{job_id}/file")
+    def download(request: Request, job_id: str):
+        job = get_job(request, job_id)
+        if job["status"] != "done" or job["action"] == "check" or not bulk.artifact(job).is_file():
+            raise HTTPException(404, "Brak pliku.")
+        return FileResponse(bulk.artifact(job), filename="Katalog" + bulk.ACTIONS[job["action"]],
+                            headers={"Cache-Control": "no-store"})
+
+    return router
+
 
 
 def build_process_router(dependencies: ProcessApiDependencies) -> APIRouter:
@@ -83,6 +150,17 @@ def build_process_router(dependencies: ProcessApiDependencies) -> APIRouter:
             reservation.release()
             raise
         return username, job
+
+    @router.post("/api/process-jobs/{job_id}/retry/{stage}")
+    def retry_stage(request: Request, job_id: str, stage: str, check: bool = False):
+        username = dependencies.current_user(request)
+        if dependencies.retry_service is None or stage not in ("ftp", "sql"):
+            raise HTTPException(404, "Brak etapu do ponowienia.")
+        owner, service = dependencies.retry_service(request)
+        scope = dependencies.cache_scope(request, username)
+        return service.submit(owner, job_id, stage, dependencies.queue,
+                              lambda: _reserve_process_capacity(dependencies.queue, scope),
+                              check=check)
 
     @router.get("/api/process-jobs")
     def process_jobs(request: Request, limit: int = 20) -> dict[str, Any]:

@@ -1,6 +1,7 @@
 // Classic script: definitions only; shared application state is initialized by app.js.
 
 function renderSettingsApp() {
+  window.dispatchEvent(new Event("catalog-access"));
   const s = state.settings;
   const form = document.createElement("form");
   form.className = "settings-form";
@@ -75,6 +76,7 @@ function renderSettingsApp() {
         s.local_file_index,
         "Backend sprawdza lokalne pliki przy wczytywaniu statusow slotow."
       ),
+      checkField("web_catalog", "Katalog produktów", s.web_catalog, "Dostęp operatorów ustawisz na liście użytkowników."),
       actionRow(diagnosticButton("local", "Test folderow backendu"), fileIndexRefreshButton())
     ),
     settingsFieldGroup("Widok panelu",
@@ -97,6 +99,7 @@ function renderSettingsApp() {
       data_mode: data.get("data_mode"),
       database_location_mode: data.get("database_location_mode"),
       database_path: data.get("database_path"),
+      web_catalog: data.has("web_catalog"),
       local_file_index: data.has("local_file_index"),
       product_fields: collectProductFieldSettings(data),
     },
@@ -132,6 +135,17 @@ function renderSettingsProcessing() {
         state.settings.auto_content_fit,
         "Nowe i wczytane sloty startuja z wlaczonym FIT, ale pojedynczy slot nadal mozna przelaczyc."
       )
+    ),
+    settingsFieldGroup("Kosz zdjęć lokalnych",
+      checkField("recovery_enabled", "Chroń przed usunięciem i nadpisaniem", p.recovery_enabled),
+      inputField("recovery_days", "Przechowywanie (dni)", p.recovery_days, {type:"number", min:1, max:3650}),
+      inputField("recovery_mb", "Limit kopii (MiB)", p.recovery_mb, {type:"number", min:1})
+    ),
+    settingsFieldGroup("Wersje robocze",
+      checkField("drafts_enabled", "Zapisuj prywatne szkice", p.drafts_enabled),
+      inputField("draft_delay", "Opóźnienie (s)", p.draft_delay, {type:"number", min:1, max:120}),
+      inputField("draft_days", "Przechowywanie (dni)", p.draft_days, {type:"number", min:1, max:365}),
+      inputField("draft_mb", "Łączny limit (MiB)", p.draft_mb, {type:"number", min:1})
     ),
     settingsFieldGroup("Przetwarzanie uploadu",
       selectField(
@@ -213,6 +227,13 @@ function renderSettingsProcessing() {
       convert_enabled: data.has("convert_enabled"),
       target_format: data.get("target_format"),
       upload_processing_mode: data.get("upload_processing_mode"),
+      recovery_enabled: data.has("recovery_enabled"),
+      recovery_days: data.get("recovery_days"),
+      recovery_mb: data.get("recovery_mb"),
+      drafts_enabled: data.has("drafts_enabled"),
+      draft_delay: data.get("draft_delay"),
+      draft_days: data.get("draft_days"),
+      draft_mb: data.get("draft_mb"),
     },
   }));
   settingsOutput.appendChild(form);
@@ -288,6 +309,10 @@ function renderSettingsSecurity() {
         Boolean(security.antivirus_scan_uploads),
         "Dotyczy tylko plikow wysylanych przez panel lub rozszerzenie; pliki juz lokalne i pobrane z FTP nie sa ponownie skanowane."
       ),
+      checkField("web_retry", "Ponawianie z powiadomień", security.web_retry !== false),
+      checkField("web_notifications", "Powiadomienia o wynikach zadań", security.web_notifications !== false),
+      selectField("editing_mode", "Równoczesna edycja produktu", security.editing_mode || "off",
+        [["off", "Wyłączona"], ["info", "Informacja"], ["warning", "Ostrzeżenie"]]),
       checkField(
         "show_active_web_users",
         "Pokaz aktywnych uzytkownikow",
@@ -305,6 +330,9 @@ function renderSettingsSecurity() {
       blocked_upload_extensions: data.get("blocked_upload_extensions"),
       block_executable_uploads: data.has("block_executable_uploads"),
       antivirus_scan_uploads: data.has("antivirus_scan_uploads"),
+      web_retry: data.has("web_retry"),
+      web_notifications: data.has("web_notifications"),
+      editing_mode: data.get("editing_mode"),
       show_active_web_users: data.has("show_active_web_users"),
     },
   }));
@@ -906,6 +934,21 @@ function renderSettingsSlots() {
     "Nazwa w web jest tylko etykieta slotu. ID trafia do EAN_ID, nazwa w pliku jest zapisywana literalnie po usunieciu znakow niedozwolonych, a pole SQL sluzy do aktualizacji bazy.";
   const list = document.createElement("div");
   const addButton = document.createElement("button");
+  const pasteRow = document.createElement("label");
+  const pasteEnabled = document.createElement("input");
+  pasteEnabled.type = "checkbox";
+  pasteEnabled.name = "slot_paste";
+  pasteEnabled.checked = state.settings.web_display?.slot_paste !== false;
+  pasteRow.className = "check-row";
+  pasteRow.append(pasteEnabled, "Wklejanie obrazu do aktywnego slotu");
+  const undoRow = document.createElement("label");
+  const undoLimit = document.createElement("input");
+  undoLimit.type = "number";
+  undoLimit.name = "slot_undo_limit";
+  undoLimit.min = "0";
+  undoLimit.max = "100";
+  undoLimit.value = state.settings.web_display?.slot_undo_limit ?? 20;
+  undoRow.append("Historia cofania zdjęć (0 wyłącza, maks. 100)", undoLimit);
   const similarSettings = state.settings.similar_file_detection || {};
   const similarEnabled = document.createElement("input");
   const similarEnabledRow = document.createElement("label");
@@ -952,6 +995,33 @@ function renderSettingsSlots() {
       similarOption,
       remove
     );
+    const guidance = state.settings.web_display?.help?.slots?.[slot.prefix];
+    const helpFields = document.createElement("details");
+    helpFields.className = "slot-help-fields";
+    const summary = document.createElement("summary");
+    summary.textContent = "Wskazówka i przykład";
+    helpFields.append(summary,
+      inputField("slot_hint", "Wskazówka", guidance?.hint),
+      inputField("slot_example", "Przykład", guidance?.example)
+    );
+    helpFields.querySelectorAll("input").forEach((input) => { input.maxLength = 240; });
+    row.appendChild(helpFields);
+    const details = document.createElement("details");
+    details.style.gridColumn = "1 / -1";
+    const checksSummary = document.createElement("summary");
+    checksSummary.textContent = "Kontrola jakości (puste pola wyłączają reguły)";
+    details.append(checksSummary);
+    const rule = state.settings.photo_checks?.slots?.[slot.prefix] || {};
+    for (const [key, label] of Object.entries({
+      width: "Min. szerokość (px)", height: "Min. wysokość (px)", max_kb: "Maks. KB",
+      min_ratio: "Min. szer./wys.", max_ratio: "Maks. szer./wys.", formats: "Formaty (np. JPEG, PNG)",
+    })) {
+      details.append(inputField(key, label, rule[key], key === "formats" ? {} : {type:"number", min:0, step:"any"}));
+    }
+    for (const [key, label] of Object.entries({
+      blur: "Rozmycie", brightness: "Jasność", margins: "Marginesy", background: "Białe tło",
+    })) details.append(checkField(key, label, rule[key]));
+    row.append(details);
     list.appendChild(row);
   };
   for (const slot of state.settings.slots || []) {
@@ -976,7 +1046,21 @@ function renderSettingsSlots() {
     });
   });
   form.append(
-    settingsFieldGroup("Lista slotow", note, similarEnabledRow, list, actionRow(addButton, detectSqlColumnsButton()))
+    settingsFieldGroup("Warianty",
+      checkField("variants", "Pokaż warianty produktu", state.settings.photo_checks?.variants)),
+    settingsFieldGroup("Ostrzeżenia produktu",
+      checkField("ean_conflict", "EAN innego wpisu", state.settings.photo_checks?.ean_conflict),
+      checkField("unchanged_photos", "Zmiana modelu lub koloru bez zmiany zdjęć", state.settings.photo_checks?.unchanged_photos),
+      checkField("last_photo", "Usunięcie ostatniego zdjęcia", state.settings.photo_checks?.last_photo)),
+    settingsFieldGroup("Duplikaty zdjęć",
+      checkField("duplicates", "Porównuj pliki i piksele produktu", state.settings.photo_checks?.duplicates),
+      checkField("similarity", "Uwzględnij też podobieństwo po kompresji", state.settings.photo_checks?.similarity),
+      inputField("threshold", "Próg podobieństwa (%)", state.settings.photo_checks?.threshold ?? 98,
+        {type:"number", min:1, max:100, step:"any"})),
+    settingsFieldGroup("Lista slotow", note, undoRow, pasteRow, similarEnabledRow,
+      checkField("help_enabled", "Pomoc i samouczek", state.settings.web_display?.help?.enabled !== false,
+        "Wskazówki i przykłady są wspólne dla wszystkich użytkowników i języków."),
+      list, actionRow(addButton, detectSqlColumnsButton()))
   );
   settingsSaveButton(form, (data) => {
     const slotRows = [...form.querySelectorAll(".slot-settings-row")];
@@ -997,6 +1081,33 @@ function renderSettingsSlots() {
     });
     return {
       slots,
+      photo_checks: {
+        variants: data.has("variants"),
+        ean_conflict: data.has("ean_conflict"),
+        unchanged_photos: data.has("unchanged_photos"),
+        last_photo: data.has("last_photo"),
+        duplicates: data.has("duplicates"),
+        similarity: data.has("similarity"),
+        threshold: Number(data.get("threshold")),
+        slots: Object.fromEntries(slotRows.map((row, i) => [
+          slots[i].prefix,
+          Object.fromEntries([...row.querySelectorAll("details:not(.slot-help-fields) input")].map(input => [
+            input.name, input.type === "checkbox" ? input.checked :
+              input.type === "number" ? Number(input.value) : input.value,
+          ])),
+        ])),
+      },
+      web_display: {
+        help: {
+          enabled: data.has("help_enabled"),
+          slots: Object.fromEntries(slotRows.map((row, i) => [slots[i].prefix.trim(), {
+            hint: row.querySelector('[name="slot_hint"]').value,
+            example: row.querySelector('[name="slot_example"]').value,
+          }])),
+        },
+        slot_undo_limit: Number(data.get("slot_undo_limit")),
+        slot_paste: data.has("slot_paste"),
+      },
       "similar_file_detection": {
         enabled: data.has("similar_files_enabled"),
         slot_prefixes: selectedSimilarSlotPrefixes(slotRows),
@@ -1147,8 +1258,18 @@ function renderSettingsUsers() {
     revokeExtension.type = "button";
     revokeExtension.textContent = "Uniewaznij token";
     actions.className = "user-actions";
+    const grants = document.createElement("details");
+    grants.style.gridColumn = "1 / -1";
+    grants.innerHTML = "<summary>Katalog produktów (administrator ma pełny dostęp)</summary>";
+    for (const [key, title] of Object.entries({
+      read: "Odczyt", export: "Excel", download: "ZIP", check: "Kontrola",
+      sync: "Synchronizacja", edit: "Edycja", delete: "Usuwanie"
+    })) {
+      grants.append(checkField(key, title, user.catalog_permissions?.includes(key)));
+    }
     save.addEventListener("click", async () => {
       const payload = {
+        catalog_permissions: Array.from(grants.querySelectorAll("input:checked"), input => input.name),
         enabled: enabled.checked,
         role: role.value,
         email: userEmailInput.value,
@@ -1208,7 +1329,7 @@ function renderSettingsUsers() {
       renderSettings();
     });
     actions.append(save, unlock, revokeSessions, revokeExtension);
-    row.append(name, role, userEmailInput, passwordInput, enabledWrap, actions);
+    row.append(name, role, userEmailInput, passwordInput, enabledWrap, actions, grants);
     list.appendChild(row);
   }
   wrapper.append(

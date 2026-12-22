@@ -266,6 +266,7 @@ G = str
 B = ""
 
 DEFAULT_CONFIG.setdefault(SLOT_DEFS_KEY, DEFAULT_SLOT_DEFS)
+DEFAULT_CONFIG.setdefault("photo_checks", {})
 DEFAULT_CONFIG.setdefault(
     SIMILAR_FILE_DETECTION_KEY,
     {"enabled": False, "slot_prefixes": []},
@@ -291,6 +292,13 @@ DEFAULT_CONFIG.setdefault(
         "convert_enabled": False,
         "target_format": "PNG",
         "upload_processing_mode": "save",
+        "drafts_enabled": False,
+        "draft_delay": 3,
+        "draft_days": 14,
+        "draft_mb": 2048,
+        "recovery_enabled": False,
+        "recovery_days": 30,
+        "recovery_mb": 10240,
         "show_timing_details": False,
     },
 )

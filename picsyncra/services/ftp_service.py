@@ -222,6 +222,9 @@ def sync_remote_files(
 ):
     """Upload local files and delete obsolete remote files."""
 
+    files_to_upload = list(files_to_upload)
+    outcomes = {name: "pending" for name in files_to_upload}
+
     result = {
         "uploaded": 0,
         "deleted": 0,
@@ -274,7 +277,9 @@ def sync_remote_files(
             if status_callback:
                 status_callback(slot_idx, "uploading")
             with open(path, "rb") as handle:
+                outcomes[filename] = "unknown"
                 ftp.storbinary(f"STOR {remote_name}", handle)
+                outcomes[filename] = "uploaded"
             result["uploaded"] += 1
             _REMOTE_LISTING_CACHE.apply_uploaded(
                 ftp_config,
@@ -297,6 +302,8 @@ def sync_remote_files(
         _REMOTE_LISTING_CACHE.invalidate(ftp_config)
         result["error"] = OTHER_ERROR_MSG.format(error=exc)
     finally:
+        if result["error"]:
+            result["upload_outcomes"] = outcomes
         result["elapsed_ms"] = int((__import__("time").perf_counter() - started) * 1000)
         try:
             ftp.quit()

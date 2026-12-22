@@ -106,18 +106,25 @@ async function addSelectedWebImagesToSlots() {
   webImagesAddButton.disabled = true;
   webImagesAddButton.textContent = "Dodawanie...";
   const assigned = [];
+  const request = state.photoLoadRequestId;
   try {
     const limit = Math.min(selected.length, prefixes.length);
     for (let index = 0; index < limit; index += 1) {
       const image = selected[index];
       const prefix = prefixes[index];
       formStatus.textContent = `Pobieranie zdjecia ${index + 1}/${limit} do slotu ${prefix}...`;
+      const revision = slotRevision(prefix);
       const payload = await cachedWebImagePayload(image, prefix);
+      if (request !== state.photoLoadRequestId) return;
+      if (revision !== slotRevision(prefix) || !isSlotFreeForNewFile(prefix)) continue;
       if (!payload.token) {
         throw new Error("Backend nie zwrocil tokenu cache dla zdjecia.");
       }
+      globalThis.slotUndo?.record(prefix);
+      bumpSlotRevision(prefix);
       state.files.set(prefix, webImageCacheItem(prefix, image, payload));
       await ensureSlotOcrCollection(prefix, state.files.get(prefix));
+      if (request !== state.photoLoadRequestId) return;
       state.webImageSelected.delete(state.webImages.indexOf(image));
       assigned.push(prefix);
       renderSlot(prefix);
@@ -629,6 +636,7 @@ function clearSlotAssignment(prefix, options = {}) {
 }
 
 function setSlotFile(prefix, file, options = {}) {
+  globalThis.slotUndo?.record(prefix);
   const validationError = uploadFileValidationError(file);
   const removedSlotToken = slotAssignmentToken(prefix);
   bumpSlotRevision(prefix);
@@ -719,6 +727,7 @@ function moveSlotContent(sourcePrefix, targetPrefix) {
     return;
   }
   recordOcrActivity();
+  globalThis.slotUndo?.record(sourcePrefix, targetPrefix);
   const target = getSlotAssignment(targetPrefix);
   if (target) {
     markSlotDeletion(targetPrefix, state.loadedPhotos.get(targetPrefix));
@@ -852,6 +861,7 @@ function relocateProvisionalSlotFile(prefix) {
     return [];
   }
   const targetPrefix = nextFreeSlotPrefix(prefix, { after: true });
+  globalThis.slotUndo?.relocate(prefix, targetPrefix);
   if (!targetPrefix) {
     if (!item.placementBlocked) {
       warnNoFreeSlots([slotFileName(item)], `Slot ${prefix} ma juz dane.`);
@@ -904,6 +914,8 @@ function updateOcrSlotIndicator(card, selectedFile, loadedPhoto) {
 }
 
 function updateSlotPreview(prefix) {
+  globalThis.slotZoom?.cancel(prefix);
+  if (state.settings?.photo_checks) schedulePhotoChecks();
   const card = slotGrid.querySelector(`[data-slot-prefix="${prefix}"]`);
   if (!card) {
     renderSlots();
@@ -1056,6 +1068,7 @@ function createSlotNode(slot) {
     const fitButton = document.createElement("button");
     const openButton = document.createElement("button");
     const clearButton = document.createElement("button");
+    globalThis.slotZoom?.bind(preview, slot.prefix);
     node.dataset.slotPrefix = slot.prefix;
     node.dataset.activeSource = selectedSlotSource(slot.prefix, loadedPhoto) || "";
     updateOcrSlotIndicator(node, selectedFile, loadedPhoto);
@@ -1063,6 +1076,7 @@ function createSlotNode(slot) {
     node.classList.toggle("similar-searching", searching);
 
     title.textContent = `${slot.prefix} - ${slot.label}`;
+    window.panelHelp?.addSlotHint(meta, slot);
     detail.textContent = selectedFile ? fileLabel(selectedFile) : slotStatusText(loadedPhoto, slot.prefix);
     input.name = `slot_${slot.prefix}`;
     input.multiple = true;
@@ -1121,6 +1135,7 @@ function createSlotNode(slot) {
     clearButton.addEventListener("click", (event) => {
       event.stopPropagation();
       const hadSavedPhoto = Boolean(state.loadedPhotos.get(slot.prefix));
+      globalThis.slotUndo?.record(slot.prefix);
       clearSlotAssignment(slot.prefix);
       formStatus.textContent = hadSavedPhoto
         ? `Oznaczono slot ${slot.prefix} do usuniecia przy zapisie.`
@@ -1209,8 +1224,26 @@ function createSlotNode(slot) {
             : slotStatusText(loadedPhoto, slot.prefix);
       }
     }
+    globalThis.slotUndo?.button(slot.prefix, controls);
     if (controls.childElementCount) {
       preview.appendChild(controls);
+    }
+
+    if (state.settings?.web_display?.slot_paste !== false) {
+      node.tabIndex = 0;
+      node.setAttribute("aria-label", slot.prefix + " — wklej obraz ze schowka");
+      node.addEventListener("paste", event => {
+        if (!node.contains(document.activeElement)) return;
+        const images = Array.from(event.clipboardData?.files || []).filter(file => file.type.startsWith("image/"));
+        if (!images.length) return;
+        event.preventDefault();
+        if (images.length > 1) {
+          formStatus.textContent = "Wybierz jeden obraz i wklej go ponownie.";
+          return;
+        }
+        assignFilesFromSlot(slot.prefix, images, { replaceStart: true });
+        slotGrid.querySelector(`[data-slot-prefix="${slot.prefix}"]`)?.focus({preventScroll: true});
+      });
     }
 
     node.addEventListener("dragstart", (event) => {
@@ -1262,6 +1295,8 @@ function createSlotNode(slot) {
     input.addEventListener("change", () => {
       const files = fileListFromInput(input.files);
       if (!files.length) {
+        if (!state.files.has(slot.prefix)) return;
+        globalThis.slotUndo?.record(slot.prefix);
         bumpSlotRevision(slot.prefix);
         revokeFilePreviewUrl(slot.prefix);
         state.files.delete(slot.prefix);
@@ -1272,17 +1307,22 @@ function createSlotNode(slot) {
       input.value = "";
     });
 
+    if (state.settings?.photo_checks) schedulePhotoChecks();
     return node;
 }
 
 function renderSlot(prefix) {
+  globalThis.slotZoom?.cancel(prefix);
   const slot = (state.slots || []).find((item) => String(item.prefix) === String(prefix));
   const existing = slotGrid.querySelector(`[data-slot-prefix="${prefix}"]`);
   if (!slot || !existing) {
     renderSlots();
     return;
   }
-  existing.replaceWith(createSlotNode(slot));
+  const focused = existing === globalThis.document?.activeElement;
+  const replacement = createSlotNode(slot);
+  existing.replaceWith(replacement);
+  if (focused) replacement.focus({preventScroll: true});
   updateSubmitButtonState();
 }
 
@@ -1302,12 +1342,17 @@ function renderSlotsExceptPendingUserEdits(prefixes = null) {
 }
 
 function renderSlots(slots = state.slots) {
+  globalThis.slotZoom?.configure();
+  const focusedPrefix = globalThis.document?.activeElement?.dataset?.slotPrefix;
   slotGrid.textContent = "";
   state.slots = slots;
+  window.panelHelp?.refresh();
   slotCount.textContent = `${slots.length} pol`;
 
   for (const slot of slots) {
-    slotGrid.appendChild(createSlotNode(slot));
+    const card = createSlotNode(slot);
+    slotGrid.appendChild(card);
+    if (focusedPrefix && slot.prefix === focusedPrefix) card.focus({preventScroll: true});
   }
   updateSubmitButtonState();
 }
@@ -1445,4 +1490,112 @@ async function refreshOcrSlotStates() {
       // The next input, recalculation, or OCR completion retries validation.
     }
   }
+}
+
+function photoCheckSnapshot() {
+  const rules = state.settings?.photo_checks;
+  const tokens = {};
+  const identities = {};
+  for (const {prefix} of state.slots) {
+    if (!rules?.duplicates && !rules?.slots?.[prefix]) continue;
+    const file = state.files.get(prefix);
+    const token = file ? slotFileToken(file) : selectedPhotoToken(state.loadedPhotos.get(prefix), prefix);
+    if (!token) continue;
+    tokens[prefix] = token;
+    identities[prefix] = JSON.stringify([token, slotRevision(prefix), rules.slots?.[prefix]]);
+  }
+  return { tokens, identities, key: JSON.stringify([identities, rules]) };
+}
+
+function schedulePhotoChecks() {
+  clearTimeout(state.photoCheckTimer);
+  state.photoCheckTimer = setTimeout(refreshPhotoChecks, 100);
+}
+
+async function refreshPhotoChecks() {
+  const { tokens, identities, key } = photoCheckSnapshot();
+  let checks = state.photoChecks;
+  if (checks?.key !== key) {
+    const accepted = new Map();
+    for (const [id, slots] of checks?.accepted || []) {
+      if (slots.every(prefix => identities[prefix] && identities[prefix] === checks.identities[prefix])) {
+        accepted.set(id, slots);
+      }
+    }
+    checks = state.photoChecks = {key, identities, accepted, results: {}};
+    slotGrid.querySelectorAll(".photo-warning").forEach(node => node.remove());
+    if (!Object.keys(tokens).length) return;
+    try {
+      checks.results = await requestJson("/api/photo-checks", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({slot_tokens: tokens}),
+      });
+    } catch {
+      if (state.photoChecks === checks) state.photoChecks = null;
+      return;
+    }
+  }
+  if (state.photoChecks !== checks || photoCheckSnapshot().key !== key) return;
+  for (const card of slotGrid.querySelectorAll("[data-slot-prefix]")) {
+    card.querySelectorAll(".photo-warning").forEach(node => node.remove());
+    const prefix = card.dataset.slotPrefix;
+    const warnings = checks.results[prefix] || [];
+    const quality = warnings.filter(item => typeof item === "string").join(" ");
+    if (quality) appendPhotoWarning(card, checks, [prefix], quality);
+    const groups = new Map();
+    for (const {other, label} of warnings.filter(item => item.other)) {
+      const slots = [prefix, other].sort();
+      const id = JSON.stringify([slots, label]);
+      if (checks.accepted.has(id)) continue;
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push({other, slots, id});
+    }
+    for (const [label, pairs] of groups) {
+      appendPhotoPairs(card, checks, label, pairs);
+    }
+  }
+}
+
+function appendPhotoPairs(card, checks, label, pairs) {
+  const note = document.createElement(pairs.length > 1 ? "details" : "div");
+  note.className = "photo-warning";
+  if (pairs.length > 1) {
+    const summary = document.createElement("summary");
+    const title = label === "Duplikat" ? "Duplikaty" : label;
+    summary.textContent = title + ": " + pairs.map(pair => pair.other).join(", ");
+    summary.title = summary.textContent;
+    note.append(summary);
+  }
+  for (const pair of pairs) {
+    const row = document.createElement("div");
+    row.className = "photo-pair";
+    row.append(pairs.length > 1 ? `Slot ${pair.other}` : `${label}: ${pair.other}`);
+    row.append(photoAcceptButton("Zostaw oba", checks, [pair]));
+    note.append(row);
+  }
+  if (pairs.length > 1) note.append(photoAcceptButton("Zostaw wszystkie", checks, pairs));
+  card.append(note);
+}
+
+function appendPhotoWarning(card, checks, slots, label) {
+  const id = JSON.stringify([slots, label]);
+  if (checks.accepted.has(id)) return;
+  const note = document.createElement("div");
+  note.className = "photo-warning";
+  note.setAttribute("role", "status");
+  note.append(label, " ", photoAcceptButton("Akceptuję", checks, [{id, slots}]));
+  card.append(note);
+}
+
+function photoAcceptButton(text, checks, pairs) {
+  const accept = document.createElement("button");
+  accept.type = "button";
+  accept.className = "secondary-button";
+  accept.textContent = text;
+  accept.addEventListener("click", event => {
+    event.stopPropagation();
+    for (const {id, slots} of pairs) checks.accepted.set(id, slots);
+    refreshPhotoChecks();
+  });
+  return accept;
 }

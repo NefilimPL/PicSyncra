@@ -31,6 +31,7 @@ import zipfile
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from .preferences import preferences_for, read_preferences
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.requests import ClientDisconnect
@@ -131,8 +132,10 @@ from ..sqlite_maintenance import repair_sqlite_database
 from ..workflow_utils import build_product_directory, parse_slot_filename, sanitize_path_segment
 from . import upload_staging
 from .active_clients import ActiveClientRegistry
+from .user_notifications import Notifications
+from .process_retry import RetryService, build_manifest, remote_names, transfer_version
 from .process_progress import ProcessProgressGate
-from .process_api import ProcessApiDependencies, build_process_router
+from .process_api import ProcessApiDependencies, build_process_router, build_bulk_router
 from .process_models import (
     ProcessFormSnapshot as _ProcessFormSnapshot,
     QueuedUploadFile as _QueuedUploadFile,
@@ -158,6 +161,7 @@ from ..web_image_import import (
     filename_from_url,
 )
 from ..web_workflow import (
+    product_warnings,
     WebProductForm,
     WebUploadedSlot,
     effective_product_form,
@@ -183,6 +187,7 @@ from ..web_data import (
     field_suggestions,
     find_web_similar_file_candidates,
     find_entry_by_identity,
+    product_variants,
     find_pimcore_product_by_ean,
     find_user,
     find_user_by_id,
@@ -230,6 +235,8 @@ except Exception:  # pragma: no cover
     Image = None
     ImageOps = None
 
+
+from . import drafts, recovery
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 BROWSER_EXTENSION_DIR = Path(__file__).resolve().parents[1] / "browser_extension"
@@ -331,6 +338,9 @@ class _ProcessQueueReference:
     @property
     def limits(self) -> Any:
         return _PROCESS_QUEUE.limits
+
+    def submit(self, reservation, job_id, run):
+        return _PROCESS_QUEUE.submit(reservation, job_id, run)
 
     def reserve(self, cache_scope: str) -> QueueReservation:
         return _PROCESS_QUEUE.reserve(cache_scope)
@@ -1641,6 +1651,7 @@ def _path_from_file_token(token: str, *, require_exists: bool = True) -> str:
             status_code=403,
             detail="Token pliku wygasl. Odswiez liste zdjec i sprobuj ponownie.",
         )
+    drafts.check_access(sys.modules[__name__], path)
     if require_exists and not os.path.isfile(path):
         raise HTTPException(status_code=404, detail="Nie znaleziono pliku.")
     return path
@@ -2143,6 +2154,10 @@ def _sync_result_to_ftp(
                     "provider_error": error,
                 }
             )
+    for filename, outcome in payload.get("upload_outcomes", {}).items():
+        slot = _transfer_slot(filename)
+        if slot in slot_results:
+            slot_results[slot]["upload_status"] = outcome
     for item in slot_results.values():
         item["elapsed_ms"] = elapsed_ms
     payload["slot_results"] = [slot_results[key] for key in sorted(slot_results)]
@@ -2348,6 +2363,7 @@ def _sync_result_to_sql(
             except Exception:
                 pass
         payload["rolled_back"] = rollback_succeeded
+        payload["before_write"] = not attempted_slots and not requested_clears
         for slot, item in slot_results.items():
             was_successful = item["status"] in {"updated", "cleared"}
             item.update(
@@ -3536,40 +3552,49 @@ def _process_upload_snapshot(
         stage_started = time.perf_counter()
         mark(34, "Przetwarzanie plikow", current_key="local_files", current_label="Zapis/przetwarzanie plikow lokalnych")
         check_cancelled()
-        result = process_web_uploads(
-            base_output_dir=settings.l,
-            form=product,
-            uploaded_slots=uploaded_slots,
-            options=processing_options_from_config(config.CONFIG),
-            allow_empty=True,
-            field_settings=field_settings,
-        )
-        delete_prefixes = {item["prefix"] for item in delete_requests}
-        for saved in result.saved_files:
-            if saved.prefix not in explicit_slot_prefixes or saved.prefix in delete_prefixes:
-                continue
-            previous = existing_by_prefix.get(saved.prefix, {})
-            if previous.get("path"):
-                delete_requests.append({
-                    "prefix": saved.prefix,
-                    "label": saved.label,
-                    "local_path": previous["path"],
-                    "ftp_filename": "",
-                    "sql": False,
-                })
-        timings.append(
-            _timing_item(
-                "local_files",
-                "Zapis/przetwarzanie plikow lokalnych",
-                stage_started,
-                saved=len(result.saved_files),
+        with recovery.local_changes:
+            drafts.check_version(sys.modules[__name__], form)
+            protection = {}
+            if _processing_settings().get("recovery_enabled"):
+                protection["before_replace"] = recovery.protector(
+                    sys.modules[__name__], job_id, username, product.product_id,
+                    delete_requests, existing_by_prefix, explicit_slot_prefixes,
+                )
+            result = process_web_uploads(
+                base_output_dir=settings.l,
+                form=product,
+                uploaded_slots=uploaded_slots,
+                options=processing_options_from_config(config.CONFIG),
+                allow_empty=True,
+                **protection,
+                field_settings=field_settings,
             )
-        )
-        stage_started = time.perf_counter()
-        mark(60, "Usuwanie lokalne", current_key="local_delete", current_label="Usuwanie lokalne")
-        check_cancelled()
-        saved_paths = {os.path.abspath(item.path) for item in result.saved_files}
-        local_delete_result = _delete_local_files(delete_requests, saved_paths)
+            delete_prefixes = {item["prefix"] for item in delete_requests}
+            for saved in result.saved_files:
+                if saved.prefix not in explicit_slot_prefixes or saved.prefix in delete_prefixes:
+                    continue
+                previous = existing_by_prefix.get(saved.prefix, {})
+                if previous.get("path"):
+                    delete_requests.append({
+                        "prefix": saved.prefix,
+                        "label": saved.label,
+                        "local_path": previous["path"],
+                        "ftp_filename": "",
+                        "sql": False,
+                    })
+            timings.append(
+                _timing_item(
+                    "local_files",
+                    "Zapis/przetwarzanie plikow lokalnych",
+                    stage_started,
+                    saved=len(result.saved_files),
+                )
+            )
+            stage_started = time.perf_counter()
+            mark(60, "Usuwanie lokalne", current_key="local_delete", current_label="Usuwanie lokalne")
+            check_cancelled()
+            saved_paths = {os.path.abspath(item.path) for item in result.saved_files}
+            local_delete_result = _delete_local_files(delete_requests, saved_paths)
         timings.append(
             _timing_item(
                 "local_delete",
@@ -3610,11 +3635,16 @@ def _process_upload_snapshot(
                 explicit_prefixes=explicit_slot_prefixes,
             )
         )
+        retry_sources = [item.path for item in result.saved_files]
+        ftp_version = transfer_version(retry_sources, config.CONFIG, "ftp")
+        sql_version = transfer_version(retry_sources, config.CONFIG, "sql")
         ftp_result = _sync_result_to_ftp(
             result,
             ftp_delete_candidates,
             skip_upload_prefixes=skip_upload_prefixes,
         )
+        if ftp_result.get("error"):
+            ftp_result["input_version"] = ftp_version
         timings.append(
             _timing_item(
                 "ftp",
@@ -3663,6 +3693,8 @@ def _process_upload_snapshot(
                 if item.get("sql") or item.get("ftp_filename") or item.get("local_path")
             },
         )
+        if sql_result.get("error"):
+            sql_result["input_version"] = sql_version
         timings.append(
             _timing_item(
                 "sql",
@@ -3957,6 +3989,9 @@ async def _stage_process_form(request: Request) -> _ProcessFormSnapshot:
             if errors:
                 raise HTTPException(status_code=400, detail=" ".join(errors))
             snapshot = await _materialize_process_form(form, temp_dir)
+            snapshot.fields.pop("_draft_owner", None)
+            if snapshot.get("draft_revision") and _processing_settings().get("drafts_enabled"):
+                snapshot.fields["_draft_owner"] = drafts.owner(_current_user_payload(request))
     except Exception:
         _cleanup_process_job_directory(temp_dir)
         raise
@@ -4063,6 +4098,20 @@ def _persist_process_job_snapshot(
         force=force,
     ):
         _persist_process_job(job)
+    if forget and job.get("owner_id") and _security_settings()["web_notifications"]:
+        try:
+            manifest = {}
+            result = job.get("result") or {}
+            if _security_settings()["web_retry"] and result.get("saved_files"):
+                product = dict(job.get("entry") or {})
+                product["product_id"] = (result.get("entry") or {}).get("product_id") or product.get("product_id")
+                try:
+                    manifest = build_manifest(product, result, config.CONFIG)
+                except (OSError, ValueError, KeyError) as exc:
+                    log_error(f"Brak źródła ponowienia {job_id}: {exc}")
+            Notifications(observability_store()).record(job, manifest)
+        except Exception as exc:
+            log_error(f"Nie zapisano powiadomienia {job_id}: {exc}")
     if forget:
         _PROCESS_PROGRESS_GATE.forget(job_id)
 
@@ -4285,6 +4334,7 @@ def _restore_pending_process_jobs() -> None:
             reservation = _PROCESS_QUEUE.reserve(saved['cache_scope'], restoring=True)
             job = _new_process_job(username=saved['username'], cache_scope=saved['cache_scope'],
                                    form=saved['form'], status='queued')
+            job["owner_id"] = saved.get("owner_id", "")
             job.update({key: saved[key] for key in ('id', 'created_at', 'created_time')})
             with _PROCESS_JOBS_LOCK:
                 _PROCESS_JOBS[job['id']] = job
@@ -4307,6 +4357,7 @@ def _queue_process_job(
     job = _new_process_job(
         username=username, cache_scope=cache_scope, form=form, status="queued"
     )
+    job["owner_id"] = (find_user(username) or {}).get("id", "")
     job_id = str(job["id"])
     from .process_pending import save_pending, mark_state
     # This write is required for acceptance, unlike optional job telemetry.
@@ -4399,6 +4450,16 @@ def _run_process_job(
                 durable_job = dict(job)
             _cleanup_process_job_directory(staging_dir)
             _persist_process_job_snapshot(durable_job, force=True, forget=True)
+            if (
+                not warning_messages
+                and isinstance(form, _ProcessFormSnapshot)
+                and form.fields.get("_draft_owner")
+            ):
+                try:
+                    drafts.completed(settings.AC, form)
+                except Exception:
+                    import logging
+                    logging.exception("Nie udało się usunąć zapisanego szkicu")
             _emit_process_completed(durable_job, payload, warning_messages)
         except _ProcessJobCancelled:
             with _PROCESS_JOBS_LOCK:
@@ -5348,6 +5409,8 @@ def create_app() -> FastAPI:
     """Create the LAN web backend."""
 
     app = FastAPI(title="PicSyncra Web", version=get_app_version())
+    drafts.register(app, sys.modules[__name__])
+    recovery.register(app, sys.modules[__name__])
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     runtime_status_service = RuntimeStatusService(
         health_provider=lambda: _health_payload(),
@@ -5528,7 +5591,14 @@ def create_app() -> FastAPI:
             _validate_mutating_request(request)
         except HTTPException as exc:
             return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
-        return await call_next(request)
+        context = drafts.active_request.set(request)
+        try:
+            response = await call_next(request)
+            if request.url.path.startswith(("/api/drafts", "/api/recovery")):
+                response.headers["Cache-Control"] = "no-store"
+            return response
+        finally:
+            drafts.active_request.reset(context)
 
     @app.middleware("http")
     async def _guard_rate_limits(request: Request, call_next):
@@ -5670,6 +5740,10 @@ def create_app() -> FastAPI:
         cleanup_web_ftp_cache(force=True)
         cleanup_web_upload_cache(force=True)
         _restore_pending_process_jobs()
+        try:
+            make_retry_service().restore(_PROCESS_QUEUE)
+        except Exception as exc:
+            log_error(f"Nie odtworzono ponowień: {exc}")
         try:
             _prune_live_events_if_due(force=True)
         except Exception as exc:
@@ -5888,6 +5962,32 @@ def create_app() -> FastAPI:
         response.delete_cookie(SESSION_COOKIE)
         return response
 
+    def preference_owner(request: Request) -> str:
+        if not _auth_enabled():
+            raise HTTPException(403, "Przy wyłączonym logowaniu użyj ustawień lokalnych.")
+        owner = _current_user_payload(request).get("id")
+        if not owner:
+            raise HTTPException(401, "Brak aktywnej sesji.")
+        return str(owner)
+
+    @app.get("/api/me/preferences")
+    def get_preferences(request: Request):
+        return JSONResponse(preferences_for(preference_owner(request)), headers={"Cache-Control": "no-store"})
+
+    @app.put("/api/me/preferences")
+    async def put_preferences(request: Request):
+        owner = await run_in_threadpool(preference_owner, request)
+        values = await read_preferences(request)
+        await run_in_threadpool(preferences_for, owner, values)
+        return {"ok": True}
+
+    @app.post("/api/me/preferences/validate")
+    async def validate_local_preferences(request: Request):
+        if _auth_enabled():
+            raise HTTPException(403, "Wymagany zapis na koncie.")
+        await read_preferences(request)
+        return {"ok": True}
+
     @app.get("/api/bootstrap")
     def bootstrap(request: Request) -> Dict[str, Any]:
         _require_user(request)
@@ -5909,6 +6009,7 @@ def create_app() -> FastAPI:
             ),
             "runtime_warning": runtime_info.get("warning"),
             "slots": slots,
+            "photo_checks": config.normalize_photo_checks(config.CONFIG.get("photo_checks")),
             "similar_file_detection": normalize_similar_file_settings(
                 config.CONFIG.get(common.SIMILAR_FILE_DETECTION_KEY), slots
             ),
@@ -6543,6 +6644,17 @@ def create_app() -> FastAPI:
             },
         }
 
+    @app.get("/api/entries/variants")
+    def variants_api(request: Request, name: str, model: str, type_name: str = "") -> Dict[str, Any]:
+        _require_user(request)
+        if not config.normalize_photo_checks(config.CONFIG.get("photo_checks"))["variants"]:
+            raise HTTPException(status_code=404, detail="Widok wariantów jest wyłączony.")
+        variants = product_variants(name, type_name, model)
+        for variant in variants:
+            path = variant.pop("preview_path")
+            variant["thumb_url"] = _versioned_file_url(path, "/api/thumbnail", _file_token(path)) if path else ""
+        return {"variants": variants}
+
     @app.get("/api/entries/search")
     def entries_search(
         request: Request,
@@ -6601,12 +6713,14 @@ def create_app() -> FastAPI:
         source_key = str(source or "all").strip().lower()
         if source_key not in {"all", "local", "ftp", "sql"}:
             raise HTTPException(status_code=400, detail="Nieznane zrodlo zdjec.")
+        presence = {}
         photos = await run_in_threadpool(
             find_product_photos,
             payload if isinstance(payload, dict) else {},
             include_local=source_key in {"all", "local"},
             include_ftp=source_key in {"all", "ftp"},
             include_sql=source_key in {"all", "sql"},
+            source_presence=presence,
         )
         requested_prefixes = {
             item.strip()
@@ -6619,7 +6733,41 @@ def create_app() -> FastAPI:
                 for photo in photos
                 if str(photo.get("prefix") or "") in requested_prefixes
             ]
-        return JSONResponse({"photos": _enrich_photo_payload(photos), "source": source_key})
+        return JSONResponse({"photos": _enrich_photo_payload(photos), "source": source_key, "presence": presence})
+
+    @app.post("/api/product-warnings")
+    def product_warnings_api(request: Request, payload: Dict[str, Any]) -> Dict[str, Any]:
+        _require_user(request)
+        rules = config.normalize_photo_checks(config.CONFIG.get("photo_checks"))
+        ean = str(payload.get("ean") or "").strip()
+        product_id = str(payload.get("product_id") or "").strip()
+        owner = original = None
+        if rules["ean_conflict"] and len(ean) == 13 and ean.isdigit():
+            owner = find_entry_by_identity(ean=ean)
+        if rules["unchanged_photos"] and product_id:
+            original = find_entry_by_identity(product_id=product_id)
+        return {"warnings": product_warnings(
+            payload, original, (owner or {}).get("product_id"), rules,
+            bool(payload.get("has_photos")), bool(payload.get("photos_changed")),
+        )}
+
+    @app.post("/api/photo-checks")
+    def photo_checks_api(request: Request, payload: Dict[str, Any]) -> Dict[str, Any]:
+        from .photo_checks import check_photos
+
+        _require_user(request)
+        rules = config.normalize_photo_checks(config.CONFIG.get("photo_checks"))
+        allowed = {slot["prefix"] for slot in slot_definitions_from_config(config.CONFIG)}
+        tokens = payload.get("slot_tokens")
+        if not isinstance(tokens, dict) or not allowed.issuperset(tokens):
+            raise HTTPException(status_code=400, detail="Niepoprawne sloty.")
+        paths, errors = {}, {}
+        for prefix, token in tokens.items():
+            try:
+                paths[prefix] = _path_from_file_token(str(token))
+            except HTTPException:
+                errors[prefix] = ["Nie można odczytać obrazu. Odśwież zdjęcia."]
+        return {**errors, **check_photos(paths, rules, _upload_limits()[1])}
 
     @app.post("/api/similar-files")
     async def similar_files_api(request: Request) -> JSONResponse:
@@ -6636,7 +6784,7 @@ def create_app() -> FastAPI:
     def file_preview(request: Request, token: str) -> FileResponse:
         _require_user(request)
         path = _path_from_file_token(token)
-        return FileResponse(path, headers={"Cache-Control": "private, max-age=300"})
+        return FileResponse(path, headers={"Cache-Control": "no-store" if _is_upload_cache_path(path) else "private, max-age=300"})
 
     @app.get("/api/thumbnail")
     def file_thumbnail(
@@ -6657,7 +6805,7 @@ def create_app() -> FastAPI:
         return Response(
             content=content,
             media_type="image/jpeg",
-            headers={"Cache-Control": "private, max-age=900"},
+            headers={"Cache-Control": "no-store" if _is_upload_cache_path(path) else "private, max-age=900"},
         )
 
     @app.post("/api/lists/{list_key}")
@@ -7790,6 +7938,51 @@ def create_app() -> FastAPI:
             headers={"Cache-Control": "no-store"},
         )
 
+    from .. import web_data as catalog
+
+    def catalog_user(request: Request, permission="read"):
+        user = _current_user_payload(request)
+        grants = (list(catalog.CATALOG_PERMISSIONS) if user.get("role") == "admin"
+                  else catalog.catalog_grants(user.get("catalog_permissions")))
+        if (config.CONFIG.get("web_catalog") is not True or not user.get("enabled")
+                or user.get("locked") or "read" not in grants or permission not in grants):
+            raise HTTPException(403, "Brak dostępu do katalogu lub operacji.")
+        return user, grants
+
+    app.include_router(build_bulk_router(catalog_user, lambda: _PROCESS_QUEUE))
+
+    @app.get("/api/products/access")
+    def catalog_access(request: Request):
+        return {"permissions": catalog_user(request)[1]}
+
+    @app.get("/api/products")
+    def products(request: Request, q: str = "", author: str = "", date: str = "",
+                 missing: bool = False, errors: bool = False, no_ean: bool = False,
+                 page: int = 1, size: int = 25):
+        _, grants = catalog_user(request)
+        if not 1 <= size <= 100 or page < 1:
+            raise HTTPException(422, "Nieprawidłowa strona lub rozmiar strony.")
+        return dict(catalog.catalog_page(q=q, author=author, date=date, missing=missing,
+                                         errors=errors, no_ean=no_ean, page=page, size=size),
+                    permissions=grants)
+
+    @app.get("/api/products/thumbnail")
+    def product_thumbnail(request: Request, product_id: str):
+        catalog_user(request)
+        entry = catalog.find_entry_by_identity(product_id=product_id)
+        if entry:
+            files = catalog.catalog_files(entry, catalog._get_file_index()) or {}
+            for path in files.values():
+                if path.suffix.lower() in catalog.IMAGE_PREVIEW_EXTENSIONS:
+                    try:
+                        path = catalog.catalog_local_file(path)
+                        return Response(_thumbnail_bytes(str(path), width=112, height=96),
+                                        media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+                    except OSError:
+                        continue
+        raise HTTPException(404, "Brak miniatury.")
+
+
     @app.get("/api/users")
     def users_get(request: Request) -> Dict[str, Any]:
         user = _require_admin(request)
@@ -7821,6 +8014,7 @@ def create_app() -> FastAPI:
         try:
             users = update_user(
                 username,
+                catalog_permissions=payload.get("catalog_permissions"),
                 enabled=payload.get("enabled") if "enabled" in payload else None,
                 role=payload.get("role") if "role" in payload else None,
                 password=payload.get("password") if "password" in payload else None,
@@ -7906,10 +8100,64 @@ def create_app() -> FastAPI:
         with _PROCESS_JOBS_LOCK:
             return dict(_PROCESS_JOBS.get(job_id) or {})
 
+    def notification_owner(request: Request) -> str:
+        user = _current_user_payload(request)
+        if not user.get("id") or not user.get("enabled") or not _security_settings()["web_notifications"]:
+            raise HTTPException(status_code=403, detail="Powiadomienia są niedostępne.")
+        return str(user["id"])
+
+    @app.get("/api/me/notifications")
+    def notifications(request: Request) -> JSONResponse:
+        owner = notification_owner(request)
+        items = Notifications(observability_store()).list(owner)
+        return JSONResponse({"owner_id": owner, "items": items}, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/me/notifications/{job_id}/read")
+    def read_notification(request: Request, job_id: str):
+        owner = notification_owner(request)
+        Notifications(observability_store()).read(owner, job_id)
+        return {"ok": True}
+
+    @app.post("/api/me/editing")
+    def editing(request: Request, original: dict[str, Any]) -> dict[str, Any]:
+        username = _require_user(request)
+        mode = _security_settings()["editing_mode"]
+        pid = str(original.get("product_id") or "").strip() if mode != "off" else ""
+        concurrent = _ensure_active_client_registry().editing(
+            username, _request_presence_client_id(request), pid
+        )
+        changed = False
+        if pid and pid.upper() != "BRAK-EAN":
+            current = find_entry_by_identity(product_id=pid)
+            changed = current is None or any(
+                str(current.get(field) or "") != str(original.get(field) or "")
+                for field in ("ean", "name", "type_name", "model", "color1", "color2", "color3", "extra")
+            )
+        return {"mode": mode, "concurrent": concurrent, "changed": changed}
+
+    def retry_allowed(owner):
+        user = find_user_by_id(owner)
+        security = _security_settings()
+        return (user and user.get("enabled") and not user.get("locked")
+                and security["web_retry"] and security["web_notifications"])
+
+    def retry_service(request: Request):
+        return notification_owner(request), make_retry_service()
+
+    def make_retry_service():
+        return RetryService(
+            Notifications(observability_store()), lambda: config.CONFIG,
+            lambda pid: find_entry_by_identity(product_id=pid), retry_allowed,
+            lambda: settings.l, remote_names,
+            lambda cfg, folder, names: sync_remote_files(cfg, folder, names, [], set()),
+            _sync_result_to_sql,
+        )
+
     process_router = build_process_router(
         ProcessApiDependencies(
             current_user=lambda request: _require_user(request),
             queue=_PROCESS_QUEUE_REFERENCE,
+            retry_service=retry_service,
             stage_form=_stage_process_form,
             cache_scope=_user_cache_scope,
             job_store=_queue_process_job,

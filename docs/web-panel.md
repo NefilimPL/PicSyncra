@@ -2,6 +2,33 @@
 
 Repozytorium zawiera lokalny panel webowy dla użytkowników w tej samej sieci LAN. Panel nie zastępuje aplikacji desktopowej; zapisuje pliki do tej samej struktury `_ZDJECIA PRZEROBIONE_` i korzysta z tych samych ustawień roboczych.
 
+## Szerokość panelu i wygląd
+
+Panel wykorzystuje szerokość okna. Liczba kolumn zdjęć zależy od miejsca po odjęciu formularza i odstępów. Powiększenie strony może zmniejszyć liczbę kolumn. Przy szerokości do 920 pikseli CSS formularz i zdjęcia układają się jeden pod drugim.
+
+W górnym pasku wybierz **Moje ustawienia**. Zmiany widać od razu. **Anuluj** lub Esc przywraca zapisany wygląd. Żeby wrócić na stałe do jasnego motywu bez własnego tła, wybierz **Przywróć domyślne**, a potem **Zapisz**. Przycisk **Jasny** lub **Ciemny** od razu zapisuje zmianę motywu.
+
+Każdy operator może ustawić kolor, gradient, zorzę, fale, cząsteczki albo własny nieruchomy obraz JPG, PNG lub WEBP do 1,5 MiB, 4096 pikseli na bok i 10 megapikseli. Zapisanie innego rodzaju tła usuwa poprzedni obraz z preferencji. Intensywność dotyczy tła panelu. Powierzchnia pod zdjęciem zależy tylko od motywu. Animacje można wyłączyć. Zatrzymują się też w ukrytej karcie i przy systemowym ograniczeniu ruchu.
+
+Po zalogowaniu ustawienia zapisują się w SQLite na koncie operatora i wczytują na innych urządzeniach po otwarciu panelu. Przy pierwszym wyborze można użyć starszego motywu przeglądarki. Gdy serwer działa bez logowania, ustawienia są wspólne dla osób korzystających z tego samego profilu przeglądarki. W tym trybie serwer sprawdza przesłany obraz, a przeglądarka przechowuje go lokalnie.
+
+## Katalog produktów
+
+Administrator włącza **Katalog produktów** w ustawieniach aplikacji, w grupie **Indeks lokalny**. Domyślnie katalog jest wyłączony. W ustawieniach użytkowników rozwiń sekcję katalogu przy koncie, zaznacz **Odczyt** oraz wybrane operacje i zapisz konto. Administrator ma wszystkie dostępne operacje. Zmiany działają bez ponownego logowania. Po zmianie dostępu wróć do karty panelu i otwórz katalog ponownie.
+
+Wpisz fragment nazwy, typu, modelu, koloru, EAN lub identyfikatora i wybierz **Szukaj**. Autor, data i błędy integracji dotyczą ostatniego zdarzenia produktu w dostępnej historii. Brak zgłoszonego błędu nie potwierdza stanu usługi. Katalog nie łączy się z FTP. Miniatury i braki dotyczą indeksu lokalnego. Jeśli jest nieaktualny, odśwież go w ustawieniach. Każdy produkt bez EAN ma własny identyfikator.
+
+Zaznacz produkty na jednej lub kilku stronach, maksymalnie 100 w partii. Ponowne wyszukanie czyści wybór. Przycisk operacji uruchamia zadanie dla zaznaczonych wpisów.
+
+- **Kontrola** wyświetla brakujące sloty w raporcie.
+- **ZIP** pakuje lokalne pliki z indeksu do ponumerowanych folderów w kolejności wyboru. Limit wynosi 64 MiB. Produkty bez plików lub przekraczające dostępny limit trafiają do raportu błędów.
+- **Excel** eksportuje pola produktu do XLSX. EAN pozostaje tekstem.
+
+W razie konfliktu wersji odśwież wyniki i sprawdź wpis przed ponownym wyborem. **Ponów błędy** pomija konflikty. **Anuluj resztę** przerywa partię po bieżącej pozycji. Anulowana partia nie udostępnia pliku. Po zamknięciu i ponownym otwarciu katalogu w tej samej karcie można sprawdzić ostatni raport. Po restarcie serwera przerwane zadania nie startują samoczynnie. Serwer usuwa raporty i pliki wynikowe starsze niż dobę przy rozpoczęciu kolejnej partii. Są przechowywane w folderze `web_catalog_batches` w katalogu bazowym.
+
+Uprawnienia synchronizacji, edycji i usuwania są zarezerwowane dla kolejnego wydania. Masowe zmiany, w tym optymalizacja, wymagają wdrożenia 4C i 5C. Uprawnienia katalogu nie przyznają dostępu do kosza.
+
+
 ## Zakres
 
 Panel pozwala użytkownikom w przeglądarce:
@@ -21,6 +48,14 @@ Panel pozwala użytkownikom w przeglądarce:
 - zarządzać użytkownikami oraz hasłami.
 
 Logowanie jest domyślnie włączone. Pierwsze konto to `admin` / `admin`. Hasło należy zmienić w **Ustawienia -> Użytkownicy** przed używaniem panelu poza zaufanym testem.
+
+## Pomoc i samouczek
+
+Na górnym pasku wybierz **Pomoc**. Możesz przełączyć język na polski, ukraiński lub angielski. Wpisz np. `bez EAN`, aby znaleźć instrukcję zapisu lokalnego. Treść uwzględnia ustawienia pola EAN, dostępność Pimcore i PODOBNE oraz rolę użytkownika.
+
+**Rozpocznij samouczek** otwiera instrukcję krok po kroku. Możesz ją zakończyć przyciskiem **Pomiń** w dowolnym momencie. Samouczek nie zmienia formularza, nie przypisuje zdjęć i nie uruchamia zapisu.
+
+Administrator w **Ustawienia → Sloty** może wyłączyć **Pomoc i samouczek** dla całego panelu. W sekcji **Wskazówka i przykład** przy danym slocie może też dodać dwa teksty po maksymalnie 240 znaków. Są widoczne dla wszystkich użytkowników w oryginalnym języku. Kliknij wskazówkę na karcie slotu, aby otworzyć pełną treść. Po zapisaniu ustawień pozostali użytkownicy zobaczą zmiany po odświeżeniu panelu. Wyłączenie pomocy zachowuje wpisane teksty.
 
 ## Instalacja zależności
 
@@ -50,6 +85,17 @@ http://IP_SERWERA:8000
 ```
 
 Ustawienia są widoczne tylko dla użytkowników webowych z rolą `admin`.
+
+## Kontrola zdjęć i warianty w WEB
+
+Administrator włącza wybrane funkcje w **Ustawienia → Sloty**. Domyślnie wszystkie nowe reguły i widok wariantów są wyłączone. Wyczyszczenie pola lub wpisanie zera wyłącza dany limit. Po zmianie wspólnych ustawień odśwież panel na pozostałych stanowiskach.
+
+- W **Kontroli jakości** danego slotu ustaw minimalną szerokość i wysokość w pikselach, zakres stosunku szerokości do wysokości, maksymalny rozmiar w KB i dopuszczalne formaty, np. `JPEG, PNG`. Opcjonalne kontrole rozmycia, jasności, marginesów i białego tła szacują jakość na miniaturze. Kontrola dotyczy wersji pliku dostępnej w slocie po ewentualnym przetworzeniu przy przesyłaniu. **Akceptuję** ukrywa uwagę do zmiany zdjęcia. Komunikat o błędzie odczytu oznacza, że ocena się nie udała.
+- **Duplikaty zdjęć** porównują pliki i piksele w obrębie formularza. **Zostaw oba** ukrywa uwagę dla wskazanej pary. Dodatkowe podobieństwo po kompresji wymaga włączonego porównywania i ma domyślny próg 98%. Wyższy próg ogranicza liczbę propozycji. Przed włączeniem sprawdź różne kolory na własnych zdjęciach.
+- **Ostrzeżenia produktu** obejmują EAN innego wpisu, zmianę modelu lub koloru bez zmiany zdjęć oraz usunięcie ostatniego zdjęcia. Każde można włączyć osobno. Panel korzysta z EAN formularza. Zapis lokalny dopuszcza pusty opcjonalny EAN, a Pimcore wymaga 13 cyfr. Reguły integracji i walidacja przesyłanych plików działają niezależnie od ostrzeżeń.
+- Po wpisaniu nazwy i modelu wybierz **Warianty**. Wypełniony typ zawęża wyniki. Każdy zapisany produkt ma własny wiersz według `product_id`, również bez EAN. Miniatura i licznik obejmują lokalne zdjęcia. **FTP** i **SQL** pokazują ostatnie znane wyniki z bieżącej sesji panelu. Znak **?** oznacza brak informacji, a **brak** oznacza brak zdjęć w sprawdzonym źródle. Lista nie odpytuje integracji. **Wczytaj** otwiera wybrany wpis i pobiera jego dane. Jeśli masz niezapisane zmiany, panel zapyta przed ich zastąpieniem.
+
+Analiza zdjęć działa w tle bez oczekiwania na OCR. Uwagi nie blokują zapisu ani nie dodają potwierdzenia. Można je zobaczyć tylko przed opuszczeniem formularza.
 
 ## Pliki z podobnych produktów
 
@@ -164,3 +210,43 @@ Panel jest przeznaczony do zaufanej sieci LAN albo VPN. Nie wystawiaj tego panel
 <img width="1272" height="307" alt="Panel webowy" src="https://github.com/user-attachments/assets/24eabef8-57e5-431a-9945-52e14d0eb63b" />
 
 <img width="1249" height="362" alt="Panel webowy" src="https://github.com/user-attachments/assets/16118148-3323-4868-8038-75825fbfa1ca" />
+
+## Cofanie zmian w slotach WEB
+
+Kliknij ↶ w prawym dolnym rogu zdjęcia lub pustego slotu po usunięciu. Zamianę lub przeniesienie cofniesz jednym kliknięciem. Gdy przycisk jest nieaktywny, jego opis wskaże slot z nowszą zmianą. Historia znika po zmianie produktu, wyczyszczeniu formularza lub przyjęciu zadania przez kolejkę. Błąd zgłoszenia zachowuje historię. Administrator ustala limit w ustawieniach slotów (domyślnie 20 operacji na formularz, 0 wyłącza, maksymalnie 100).
+
+### Wklejanie zdjęcia
+
+Kliknij podgląd slotu lub przejdź do niego klawiszem Tab i wklej jeden obraz (Ctrl+V). Obraz zastępuje zawartość wskazanego slotu. Możesz to cofnąć przyciskiem ↶. Jeśli przeglądarka nie przekazuje obrazu, przeciągnij plik lub użyj przycisku wyboru pliku. Administrator może wyłączyć wklejanie w ustawieniach slotów.
+
+### Lupa
+
+Włącz Lupę nad slotami, wybierz opóźnienie (150, 400 lub 800 ms) i powiększenie (2×, 3× lub 4×). Zatrzymaj kursor nad zdjęciem. Przeciąganie lub opuszczenie podglądu zamyka lupę. Domyślnie jest wyłączona. Na gałęzi etapu 2 ustawienia są lokalne dla konta w przeglądarce. Bez logowania obowiązują w tej przeglądarce.
+
+## Równoczesna edycja
+
+W ustawieniach bezpieczeństwa administrator wybiera tryb wyłączony (domyślny), informację lub ostrzeżenie. Panel porównuje pola zapisanego produktu z wczytanym wpisem oraz wykrywa inne karty z tym samym ID. Sprawdza je co 20 sekund i przed wysłaniem. Zamknięcie karty lub zmiana produktu zwalnia obecność. Po utracie sieci wygasa ona po trzech minutach. Sama obecność drugiej karty nie blokuje zapisu. W trybie ostrzeżenia, jeśli pola wpisu uległy zmianie, można kontynuować zapis lub wrócić do formularza. Zmiany samej zawartości zdjęć nie są wykrywane przez tę kontrolę.
+
+## Powiadomienia o zadaniach
+
+Dzwonek pokazuje do 50 wyników bieżącego konta, najpierw nieprzeczytane. Błędy jednego zadania są zgrupowane. Kliknij ID produktu, by go wczytać, lub wybierz „Oznacz jako przeczytane”. Stan odczytu pozostaje po ponownym logowaniu. Administrator może wyłączyć gromadzenie i wyświetlanie nowych wyników w ustawieniach bezpieczeństwa. Zapisane wyniki pozostają w bazie.
+
+## Ponawianie z powiadomień
+
+Wybierz „Sprawdź FTP” lub „Sprawdź SQL”. Po weryfikacji możesz ponowić konkretny etap. Dzwonek pokaże wynik. Administrator może wyłączyć tę funkcję w ustawieniach bezpieczeństwa.
+
+- FTP sprawdza aktualny katalog na serwerze. Wysyła tylko brakujące pliki bez potwierdzonego sukcesu. Istniejące pliki, w tym potencjalnie niepełne, wymagają sprawdzenia przez operatora. Błąd odczytu katalogu uniemożliwia ponowienie.
+- SQL można ponowić dla zdjęć, gdy błąd wystąpił przed pierwszą próbą zapisu. Panel nie powtarza usuwania ani poleceń o nieznanym wyniku.
+- Zmiana produktu, zdjęcia, konfiguracji celu lub uprawnień może uniemożliwić ponowienie. Dwukrotne zgłoszenie tego samego etapu wskazuje jedno zadanie. Po restarcie panel wznawia oczekujące ponowienia. Jeśli wysyłka już się rozpoczęła, informuje o niepewnym wyniku i nie wysyła automatycznie po raz drugi.
+
+### Wersje robocze WEB
+
+Administrator włącza szkice w ustawieniach przetwarzania. Domyślne opóźnienie wynosi 3 s, czas przechowania 14 dni, a wspólny limit 2048 MiB. Poczekaj na komunikat „Szkic zapisany” przed zamknięciem okna. Przesyłane zdjęcia trafią do szkicu po zakończeniu przesyłania. Szkic nie uruchamia publikacji.
+
+Po zalogowaniu wybierz Przywróć, Później lub Odrzuć. Przycisk Szkice otwiera listę ponownie. Konflikt wersji pozostawia kopię. Udane zadanie bez ostrzeżeń usuwa jedynie przesłaną wersję. Wyłączenie funkcji zachowuje dane. Przy ponownym włączeniu obowiązuje okres przechowania. Przy wykonywaniu kopii zapasowej uwzględnij też web-continuity.sqlite w katalogu danych przy zatrzymanym serwerze.
+
+### Kosz w historii zmian
+
+Administrator włącza ochronę w przetwarzaniu i ustawia retencję oraz limit (domyślnie 30 dni i 10 240 MiB). Przy braku miejsca na kopię zapis zostaje zatrzymany. Kosz obejmuje pliki lokalne zmienione przez WEB od włączenia ochrony. Nie obejmuje archiwalnych operacji ani zdjęć dostępnych wyłącznie na FTP. Opcja Przywróć lokalnie zachowuje bieżący plik w koszu i nie uruchamia synchronizacji. Sprawdź zdjęcie przed osobną synchronizacją produktu.
+
+W koszu zaznacz kopie ręcznie albo odfiltruj identyfikator produktu, operację, użytkownika lub zakres dat i wybierz Zaznacz widoczne. Wybierz po jednej wersji każdego pliku. Podgląd konfliktów zapisuje listę bez zmiany zdjęć. Wznów ją w sekcji Raporty i wznawianie. Zamknięcie okna zatrzymuje partię po bieżącym pliku. Konflikty pozostawiają nowszą wersję bez zmian. Raporty są przechowywane przez czas ustawiony dla kosza.

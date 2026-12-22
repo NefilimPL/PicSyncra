@@ -4,9 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PicSyncra Web</title>
-    <link rel="stylesheet" href="/static/app.css?v=20261204-ocr-layout">
+    <link rel="stylesheet" href="/static/app.css?v=20261222-settings-css">
+    <link rel="stylesheet" href="/static/help.css?v=20261222-help">
+    <link rel="stylesheet" href="/static/catalog.css?v=20261222">
   </head>
   <body class="app-screen">
+    <div id="personalBackground" aria-hidden="true"></div>
     <header class="topbar">
       <div class="topbar-brand">
         <button id="githubStatusButton" type="button" class="github-status-button" title="Informacje o repozytorium GitHub" aria-label="Informacje o repozytorium GitHub">
@@ -63,15 +66,77 @@
           <button id="activeUsersMoreButton" type="button" class="presence-more-button" aria-expanded="false" hidden>...</button>
           <div id="activeUsersPopover" class="active-users-popover" hidden></div>
         </div>
+        <button id="notificationBell" class="nav-button" type="button" aria-label="Powiadomienia" popovertarget="notificationPanel" hidden>🔔</button>
+        <section id="notificationPanel" popover aria-label="Wyniki zadań"></section>
         <button id="webImagesButton" type="button" class="nav-button">Zdjecia WWW</button>
+        <button id="catalogOpen" type="button" class="nav-button" hidden>Katalog</button>
         <button type="button" class="nav-button" data-modal="history">Historia</button>
         <button type="button" class="nav-button admin-only" data-modal="logs" hidden>Logi</button>
         <button type="button" class="nav-button" data-modal="lists">Listy</button>
-        <button type="button" class="nav-button admin-only" data-modal="settings" hidden>Ustawienia</button>
-        <button id="themeToggleButton" type="button" class="nav-button">Ciemny</button>
+        <button id="preferencesButton" type="button" class="nav-button" disabled>Ustawienia</button>
+        <button id="helpButton" type="button" class="nav-button" hidden>Pomoc</button>
+        <button id="themeToggleButton" type="button" class="nav-button" disabled>Ciemny</button>
       </nav>
       <button id="logoutButton" type="button" class="ghost-button">Wyloguj</button>
     </header>
+
+    <dialog id="preferencesDialog" aria-labelledby="preferencesTitle">
+      <form id="preferencesForm">
+        <h2 id="preferencesTitle">Ustawienia</h2>
+        <div class="settings-switch admin-only" hidden>
+          <span aria-current="page">Osobiste</span>
+          <button type="button" data-modal="settings">Konfiguracja aplikacji</button>
+        </div>
+        <label>Motyw
+          <select name="theme"><option value="light">Jasny</option><option value="dark">Ciemny</option></select>
+        </label>
+        <button type="button" id="legacyTheme" hidden>Użyj poprzedniego motywu przeglądarki</button>
+        <label>Tło panelu
+          <select name="background">
+            <option value="default">Domyślne</option>
+            <option value="solid">Jednolity kolor</option>
+            <option value="gradient">Gradient</option>
+            <option value="aurora">Zorza</option>
+            <option value="waves">Fale</option>
+            <option value="particles">Cząsteczki</option>
+            <option value="image">Własny obraz</option>
+          </select>
+        </label>
+        <label hidden>Kolor główny <input type="color" name="color"></label>
+        <label hidden>Drugi kolor <input type="color" name="secondary"></label>
+        <label hidden>JPG, PNG lub WEBP do 1,5 MB, 4096 px na bok i 10 MP
+          <input type="file" name="picture" accept="image/jpeg,image/png,image/webp">
+        </label>
+        <label hidden>Intensywność <input type="range" name="intensity" min="0" max="100"></label>
+        <label hidden><input type="checkbox" name="motion"> Animuj, jeśli system zezwala na ruch</label>
+        <p id="preferencesScope"></p>
+        <fieldset class="slot-zoom-options">
+          <legend>Lupa zdjęć</legend>
+          <label><input id="slotZoomEnabled" type="checkbox"> Powiększaj po najechaniu na zdjęcie</label>
+          <label>Opóźnienie
+            <select id="slotZoomDelay" disabled>
+              <option value="150">150 ms</option>
+              <option value="400" selected>400 ms</option>
+              <option value="800">800 ms</option>
+            </select>
+          </label>
+          <label>Powiększenie
+            <select id="slotZoomScale" disabled>
+              <option value="2">2×</option>
+              <option value="3">3×</option>
+              <option value="4">4×</option>
+            </select>
+          </label>
+          <small>Ustawienia lupy są zapisywane w tej przeglądarce.</small>
+        </fieldset>
+        <strong id="preferencesError" role="alert"></strong>
+        <div class="form-actions">
+          <button type="submit">Zapisz</button>
+          <button type="reset" class="secondary-button">Przywróć domyślne</button>
+          <button type="button" id="preferencesCancel" class="secondary-button">Anuluj</button>
+        </div>
+      </form>
+    </dialog>
 
     <main id="workspaceView" class="workspace app-view active">
       <section class="product-section" aria-labelledby="productTitle">
@@ -115,6 +180,7 @@
           </label>
           <div class="lookup-actions">
             <button id="findByEanButton" type="button" class="secondary-button">Szukaj EAN</button>
+            <button id="variantsButton" type="button" class="secondary-button" hidden>Warianty</button>
             <button id="findProductButton" type="button" class="secondary-button">Dopasuj produkt</button>
             <button id="pimcoreEditButton" type="button" class="secondary-button" hidden disabled>Edytuj dane Pimcore</button>
           </div>
@@ -127,7 +193,11 @@
           <div class="form-actions">
             <button id="submitButton" type="submit" title="Pobiera brakujace zdjecia z FTP i uzupelnia lokalne pliki.">Synchronizuj</button>
             <button id="clearButton" type="button" class="secondary-button">Wyczysc dane</button>
+            <span id="productWarnings" role="status" hidden></span>
+            <strong id="editingNotice" role="status" hidden></strong>
             <span id="formStatus" role="status"></span>
+            <button type="button" class="secondary-button" id="draftButton" hidden>Szkice</button>
+            <span id="draftStatus" role="status"></span>
           </div>
         </form>
       </section>
@@ -154,7 +224,7 @@
 
       <section class="slots-section" aria-labelledby="slotsTitle">
         <div class="section-heading">
-          <h2 id="slotsTitle">Sloty zdjec</h2>
+          <h2 id="slotsTitle">Sloty zdjęć</h2>
           <div class="heading-actions subtle-metrics">
             <span id="slotCount"></span>
             <span id="fileIndexInfo"></span>
@@ -302,6 +372,7 @@
       <section class="manager-panel">
         <div class="section-heading">
           <h1>Historia zmian</h1>
+          <button type="button" id="recoveryButton" hidden>Kosz</button>
           <div class="heading-actions">
             <select id="historyUserFilter" aria-label="Filtr uzytkownika">
               <option value="">Wszyscy uzytkownicy</option>
@@ -462,6 +533,10 @@
             <span id="settingsStatus"></span>
             <button type="button" class="ghost-button modal-close" data-close-modal>Zamknij</button>
           </div>
+        </div>
+        <div class="settings-switch admin-only" hidden>
+          <button type="button" id="showPersonalSettings">Osobiste</button>
+          <span aria-current="page">Konfiguracja aplikacji</span>
         </div>
         <div class="settings-tabs">
           <button type="button" class="settings-tab active" data-settings-tab="app">Aplikacja</button>
@@ -776,6 +851,25 @@
     <datalist id="colorsList"></datalist>
     <datalist id="extrasList"></datalist>
 
+    <dialog id="helpDialog" aria-labelledby="helpTitle">
+      <div class="help-row">
+        <h2 id="helpTitle">Pomoc</h2>
+        <select id="helpLanguage" aria-label="Język / Мова / Language">
+          <option value="pl">Polski</option>
+          <option value="uk">Українська</option>
+          <option value="en">English</option>
+        </select>
+        <button type="button" id="helpSkip" class="secondary-button"></button>
+      </div>
+      <input type="search" id="helpSearch" autofocus>
+      <div id="helpResults" aria-live="polite"></div>
+      <div class="help-row">
+        <button type="button" id="helpStart"></button>
+        <button type="button" id="helpBack" class="secondary-button" hidden></button>
+        <button type="button" id="helpNext" hidden></button>
+      </div>
+    </dialog>
+
     <template id="slotTemplate">
       <article class="slot-card">
         <div class="slot-preview">
@@ -797,14 +891,54 @@
     <script src="/static/latest-request.js?v=20260727-product-query1"></script>
     <script src="/static/autocomplete.js?v=20260806-module-boundaries1"></script>
     <script src="/static/runtime-status.js?v=20260728-runtime-poll1"></script>
-    <script src="/static/process-jobs.js?v=20260806-module-boundaries1"></script>
+    <script src="/static/process-jobs.js?v=20261222-stage4"></script>
     <script src="/static/ocr-diagnostics.js?v=20260825-ocr-overlay-layout2"></script>
     <script src="/static/module-build-status.js?v=20260827-module-build-status1"></script>
     <script src="/static/installation-updates.js?v=20261005-module-updates1"></script>
     <script src="/static/module-updates-panel.js?v=20261012-module-authorization1"></script>
-    <script src="/static/slot-ui.js?v=20261221-similar-enabled-slots"></script>
-    <script src="/static/settings-ui.js?v=20261204-slot-ocr"></script>
+    <script src="/static/variants.js?v=20261222-variants"></script>
+    <script src="/static/help.js?v=20261222-settings"></script>
+    <script src="/static/slot-zoom.js?v=20261222-settings"></script>
+    <script src="/static/slot-undo.js?v=20261222"></script>
+    <script src="/static/slot-ui.js?v=20261222-settings-js"></script>
+    <script src="/static/settings-ui.js?v=20261222-settings-js"></script>
     <script src="/static/ocr-tester-ui.js?v=20261204-slot-ocr"></script>
-    <script src="/static/app.js?v=20261221-similar-ean"></script>
+    <script src="/static/backgrounds.js?v=20261222-effects"></script>
+    <script src="/static/preferences.js?v=20261222-settings"></script>
+    <dialog id="recoveryDialog" aria-label="Kosz zdjęć lokalnych"></dialog>
+    <dialog id="draftDialog" aria-label="Moje szkice"></dialog>
+    <script src="/static/recovery.js?v=20261222"></script>
+    <script src="/static/drafts.js?v=20261222"></script>
+    <dialog id="catalog" aria-labelledby="catalogTitle">
+      <header><h2 id="catalogTitle">Katalog produktów</h2>
+        <button type="button" class="ghost-button" id="catalogClose">Zamknij</button></header>
+      <form id="catalogFilters">
+        <input name="q" type="search" placeholder="Nazwa, EAN, typ, model, kolor…" aria-label="Szukaj produktu">
+        <input name="author" placeholder="Autor" aria-label="Autor">
+        <input name="date" type="date" aria-label="Data ostatniej operacji">
+        <label><input name="no_ean" type="checkbox"> Bez EAN</label>
+        <label><input name="missing" type="checkbox"> Braki w slotach</label>
+        <label><input name="errors" type="checkbox"> Błędy integracji</label>
+        <button class="secondary-button">Szukaj</button>
+      </form>
+      <div id="catalogStatus" role="status"></div>
+      <div class="catalog-actions">
+        <span id="catalogCount"></span>
+        <button id="catalogAll" class="secondary-button">Zaznacz stronę</button>
+        <button id="catalogClear" class="ghost-button">Wyczyść wybór</button>
+        <button class="secondary-button" data-bulk="check" hidden>Kontrola</button>
+        <button class="secondary-button" data-bulk="download" hidden>ZIP</button>
+        <button class="secondary-button" data-bulk="export" hidden>Excel</button>
+      </div>
+      <section id="catalogReport" aria-live="polite"></section>
+      <div id="catalogRows"></div>
+      <footer>
+        <button class="secondary-button" id="catalogPrev">Poprzednia</button>
+        <span id="catalogPage"></span>
+        <button class="secondary-button" id="catalogNext">Następna</button>
+      </footer>
+    </dialog>
+    <script src="/static/catalog.js?v=20261222"></script>
+    <script src="/static/app.js?v=20261222-settings-js"></script>
   </body>
 </html>

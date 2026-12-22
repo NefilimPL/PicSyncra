@@ -9,12 +9,43 @@ import logging
 import secrets
 import sqlite3
 import threading
+import time
 import unicodedata
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+
+@contextmanager
+def continuity_db(root, *, draft_days=None, recovery_days=None):
+    """Keep WEB payloads independent of product database migrations and backups."""
+    db = sqlite3.connect(Path(root) / "web-continuity.sqlite", timeout=15)
+    db.row_factory = sqlite3.Row
+    try:
+        db.execute("PRAGMA foreign_keys=ON")
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("""CREATE TABLE IF NOT EXISTS drafts(
+                owner TEXT, id TEXT, revision TEXT UNIQUE, updated REAL, title TEXT,
+                data TEXT, size INTEGER, PRIMARY KEY(owner,id))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS draft_files(
+                revision TEXT REFERENCES drafts(revision) ON DELETE CASCADE,
+                ref TEXT, ext TEXT, content BLOB, PRIMARY KEY(revision,ref))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS archive(
+                id TEXT PRIMARY KEY, operation TEXT, username TEXT, product_id TEXT, slot TEXT,
+                path TEXT, created REAL, version TEXT, expected TEXT, content BLOB)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS recovery_batches(
+                id TEXT PRIMARY KEY, created REAL, report TEXT)""")
+            if recovery_days:
+                db.execute("DELETE FROM recovery_batches WHERE created<?", (time.time() - recovery_days * 86400,))
+                db.execute("DELETE FROM archive WHERE created<?", (time.time() - recovery_days * 86400,))
+            if draft_days:
+                db.execute("DELETE FROM drafts WHERE updated<?", (time.time() - draft_days * 86400,))
+            yield db
+    finally:
+        db.close()
 
 from .excel_utils import (
     COLOR1_HEADER,
@@ -44,7 +75,7 @@ from .sqlite_connection import (
 )
 from .sqlite_coordination import database_activity
 
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 _WAL_FALLBACK_LOGGER = logging.getLogger("picsyncra.sqlite.wal")
 _WAL_FALLBACK_LOGGER.setLevel(logging.WARNING)
 _WAL_FALLBACK_LOGGER.propagate = False
@@ -1415,6 +1446,10 @@ class SqliteStore:
                     updated_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS web_preferences (
+                    user_id TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS web_users (
                     username TEXT PRIMARY KEY,
                     payload_json TEXT NOT NULL,
@@ -1525,6 +1560,34 @@ class SqliteStore:
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     event_id TEXT NOT NULL UNIQUE
                 );
+
+                CREATE TABLE IF NOT EXISTS web_retry_queue (
+                    retry_id TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    manifest TEXT NOT NULL,
+                    started INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS web_process_retries (
+                    owner_id TEXT NOT NULL,
+                    job_id TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    manifest TEXT NOT NULL,
+                    retry_id TEXT,
+                    PRIMARY KEY(owner_id, job_id, stage)
+                );
+                CREATE TABLE IF NOT EXISTS web_notifications (
+                    owner_id TEXT NOT NULL,
+                    job_id TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    product_id TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    created REAL NOT NULL,
+                    seen INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY(owner_id, job_id, stage)
+                );
+                CREATE INDEX IF NOT EXISTS web_notifications_recent
+                    ON web_notifications(owner_id, created DESC);
 
                 CREATE TABLE IF NOT EXISTS job_runs (
                     id TEXT PRIMARY KEY,
@@ -1728,12 +1791,14 @@ class SqliteStore:
                 )
             _migrate_web_history_created_at(conn)
             _migrate_daily_change_summary_reports(conn)
-            if previous_user_version < SCHEMA_VERSION:
+            # Version 18 only adds personal preferences. Existing v17 indexes remain valid.
+            migrate_v17_indexes = previous_user_version < 17
+            if migrate_v17_indexes:
                 _migrate_product_entry_search_keys(conn)
             self._product_search_fts_available = _initialize_product_search_fts(
                 conn,
                 rebuild=(
-                    previous_user_version < SCHEMA_VERSION
+                    migrate_v17_indexes
                     or not product_fts_table_existed
                     or not product_fts_triggers_existed
                 ),
@@ -1742,7 +1807,7 @@ class SqliteStore:
                 _initialize_product_short_search_fts(
                     conn,
                     rebuild=(
-                        previous_user_version < SCHEMA_VERSION
+                        migrate_v17_indexes
                         or not product_short_fts_table_existed
                         or not product_short_fts_triggers_existed
                     ),
@@ -1772,7 +1837,7 @@ class SqliteStore:
                 """,
                 (_OPERATIONAL_EVENT_STREAM_ORIGIN_ID,),
             )
-            if previous_user_version < SCHEMA_VERSION or not stream_table_existed:
+            if migrate_v17_indexes or not stream_table_existed:
                 conn.execute(
                     """
                     INSERT OR IGNORE INTO operational_event_stream (event_id)

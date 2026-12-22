@@ -41,6 +41,29 @@ def _remove_workspace_temp(path: Path) -> None:
 
 
 class WebDataUserTests(unittest.TestCase):
+    def test_catalog_permissions_live(self):
+        from fastapi.testclient import TestClient
+        from picsyncra.web import app as api
+
+        temp = _workspace_temp("catalog_permissions")
+        self.addCleanup(_remove_workspace_temp, temp)
+        with (patch.object(web_data.settings, "AC", str(temp)),
+              patch.object(web_data, "_active_sqlite_store", return_value=None),
+              patch.dict(web_data.config.CONFIG, web_catalog=True),
+              patch.object(api, "_require_user", return_value="operator")):
+            web_data.add_user("operator", "operator123")
+            client = TestClient(api.create_app())
+            def access():
+                return client.get("/api/products/access")
+            self.assertEqual(access().status_code, 403)
+            web_data.update_user("operator", catalog_permissions=["read", "trash", "export"])
+            self.assertEqual(access().json()["permissions"], ["read", "export"])
+            web_data.config.CONFIG["web_catalog"] = False
+            self.assertEqual(access().status_code, 403)
+            web_data.config.CONFIG["web_catalog"] = True
+            web_data.update_user("operator", catalog_permissions=[])
+            self.assertEqual(access().status_code, 403)
+
     def setUp(self) -> None:
         data_store.reset_active_store_cache()
 
