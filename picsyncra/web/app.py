@@ -4414,7 +4414,11 @@ def _run_process_job(
                 durable_job = dict(job)
             _cleanup_process_job_directory(staging_dir)
             _persist_process_job_snapshot(durable_job, force=True, forget=True)
-            if not warning_messages and form.get("_draft_owner"):
+            if (
+                not warning_messages
+                and isinstance(form, _ProcessFormSnapshot)
+                and form.fields.get("_draft_owner")
+            ):
                 try:
                     drafts.completed(settings.AC, form)
                 except Exception:
