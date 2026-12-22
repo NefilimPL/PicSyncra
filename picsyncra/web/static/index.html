@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PicSyncra Web</title>
-    <link rel="stylesheet" href="/static/app.css?v=20261222-backgrounds">
+    <link rel="stylesheet" href="/static/app.css?v=20261222-slot-layout">
     <link rel="stylesheet" href="/static/help.css?v=20261222-help">
   </head>
   <body class="app-screen">
@@ -195,6 +195,19 @@
         <div class="section-heading">
           <h2 id="slotsTitle">Sloty zdjec</h2>
           <div class="heading-actions subtle-metrics">
+            <div class="slot-zoom-options">
+              <label><input id="slotZoomEnabled" type="checkbox"> Lupa</label>
+              <select id="slotZoomDelay" aria-label="Opóźnienie lupy" disabled>
+                <option value="150">150 ms</option>
+                <option value="400" selected>400 ms</option>
+                <option value="800">800 ms</option>
+              </select>
+              <select id="slotZoomScale" aria-label="Powiększenie lupy" disabled>
+                <option value="2">2×</option>
+                <option value="3">3×</option>
+                <option value="4">4×</option>
+              </select>
+            </div>
             <span id="slotCount"></span>
             <span id="fileIndexInfo"></span>
             <span id="latencyInfo"></span>
@@ -861,11 +874,13 @@
     <script src="/static/installation-updates.js?v=20261005-module-updates1"></script>
     <script src="/static/module-updates-panel.js?v=20261012-module-authorization1"></script>
     <script src="/static/help.js?v=20261222-help"></script>
-    <script src="/static/slot-ui.js?v=20261222-help"></script>
-    <script src="/static/settings-ui.js?v=20261222-help"></script>
+    <script src="/static/slot-zoom.js?v=20261222"></script>
+    <script src="/static/slot-undo.js?v=20261222"></script>
+    <script src="/static/slot-ui.js?v=20261222-slots"></script>
+    <script src="/static/settings-ui.js?v=20261222-slots"></script>
     <script src="/static/ocr-tester-ui.js?v=20261204-slot-ocr"></script>
     <script src="/static/backgrounds.js?v=20261222-effects"></script>
     <script src="/static/preferences.js?v=20261222-effects"></script>
-    <script src="/static/app.js?v=20261222-preferences"></script>
+    <script src="/static/app.js?v=20261222-slots"></script>
   </body>
 </html>

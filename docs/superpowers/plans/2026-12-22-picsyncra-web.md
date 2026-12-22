@@ -76,31 +76,31 @@
 
 **Pliki** — `static/app.js`, `static/slot-ui.js`, `+static/slot-undo.js`, `static/settings-ui.js`, `../config.py`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_slot_undo.py`. Po zamianie A↔B jedno cofnięcie przywraca oba zdjęcia. Późniejsze zakończenie wysyłki nie nadpisuje przywróconego stanu.
-- [ ] Uruchom `python -m pytest -q tests/test_web_slot_undo.py --tb=short` przed zmianą.
-- [ ] Rejestruj stan zmienianych slotów razem przed dodaniem, usunięciem, zastąpieniem, przeniesieniem i przyjęciem propozycji. Zachowaj referencje do plików. Przy zależnych operacjach pozwól cofnąć najpierw nowszą.
-- [ ] Powtórz testy. Dodaj konfigurowalną ikonę ↶ także w pustym slocie po usunięciu. Sprawdź limit historii, sprzątanie po udanym zapisie i zmianie produktu oraz zachowanie po błędzie zapisu.
-- [ ] Zapisz wynik odbioru 2A i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_slot_undo.py`. Po zamianie A↔B jedno cofnięcie przywraca oba zdjęcia. Późniejsze zakończenie wysyłki nie nadpisuje przywróconego stanu.
+- [x] Uruchom `python -m pytest -q tests/test_web_slot_undo.py --tb=short` przed zmianą.
+- [x] Rejestruj stan zmienianych slotów razem przed dodaniem, usunięciem, zastąpieniem, przeniesieniem i przyjęciem propozycji. Zachowaj referencje do plików. Przy zależnych operacjach pozwól cofnąć najpierw nowszą.
+- [x] Powtórz testy. Dodaj konfigurowalną ikonę ↶ także w pustym slocie po usunięciu. Sprawdź limit historii, sprzątanie po udanym zapisie i zmianie produktu oraz zachowanie po błędzie zapisu.
+- [x] Zapisz wynik odbioru 2A i przygotuj osobną zmianę.
 
 ### 2B. Wklejanie obrazu
 
 **Pliki** — `static/app.js`, `static/slot-ui.js`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_slot_paste.py`. Wklejony tekst trafia do pola nazwy. Obraz bez wskazanego slotu niczego nie zmienia. Zastąpienie można cofnąć.
-- [ ] Uruchom `python -m pytest -q tests/test_web_slot_paste.py --tb=short` przed zmianą.
-- [ ] Obsłuż zdarzenie `paste` dla jednego obrazu w aktywnym slocie przez ten sam mechanizm co upuszczenie pliku. Przy wielu obrazach poproś o wybór jednego. Nie przechwytuj klawiszy globalnie.
-- [ ] Powtórz testy. Sprawdź zrzut ekranu, PNG z przezroczystością i panel LAN przez HTTP. Zachowaj dotychczasowe przeciąganie jako rozwiązanie przy braku danych schowka.
-- [ ] Zapisz wynik odbioru 2B i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_slot_paste.py`. Wklejony tekst trafia do pola nazwy. Obraz bez wskazanego slotu niczego nie zmienia. Zastąpienie można cofnąć.
+- [x] Uruchom `python -m pytest -q tests/test_web_slot_paste.py --tb=short` przed zmianą.
+- [x] Obsłuż zdarzenie `paste` dla jednego obrazu w aktywnym slocie przez ten sam mechanizm co upuszczenie pliku. Przy wielu obrazach poproś o wybór jednego. Nie przechwytuj klawiszy globalnie.
+- [x] Powtórz testy. Sprawdź zrzut ekranu, PNG z przezroczystością i panel LAN przez HTTP. Zachowaj dotychczasowe przeciąganie jako rozwiązanie przy braku danych schowka.
+- [x] Zapisz wynik odbioru 2B i przygotuj osobną zmianę.
 
 ### 2C. Lupa
 
 **Pliki** — `static/slot-ui.js`, `static/preferences.js`, `static/app.css`, `preferences.py`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_slot_zoom.py`. Po szybkim przejściu między slotami spóźniona odpowiedź dla A nie pokazuje się nad B.
-- [ ] Uruchom `python -m pytest -q tests/test_web_slot_zoom.py --tb=short` przed zmianą.
-- [ ] Pobieraj większy podgląd dopiero po zatrzymaniu kursora. Dodaj ustawienia włączenia, opóźnienia i powiększenia. Anuluj podgląd przy przeciąganiu i zmianie źródła.
-- [ ] Powtórz testy. Sprawdź cztery krawędzie ekranu, źródło FTP, brak pliku i całkowite wyłączenie pobierania przy wyłączonej lupie.
-- [ ] Zapisz wynik odbioru 2C i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_slot_zoom.py`. Po szybkim przejściu między slotami spóźniona odpowiedź dla A nie pokazuje się nad B.
+- [x] Uruchom `python -m pytest -q tests/test_web_slot_zoom.py --tb=short` przed zmianą.
+- [x] Pobieraj większy podgląd dopiero po zatrzymaniu kursora. Dodaj ustawienia włączenia, opóźnienia i powiększenia. Anuluj podgląd przy przeciąganiu i zmianie źródła.
+- [x] Powtórz testy. Sprawdź cztery krawędzie ekranu, źródło FTP, brak pliku i całkowite wyłączenie pobierania przy wyłączonej lupie.
+- [x] Zapisz wynik odbioru 2C i przygotuj osobną zmianę.
 
 ### 3A. Ocena jakości
 
@@ -254,6 +254,9 @@
 | 1A | 22.12.2026 · deeaf57 | 123 testy UI. Edge, skalowanie symulowane szerokością CSS. Przy 100% dla 1366, 1920, 2560 i 3440 px kolejno 4, 7, 10 i 14 kolumn. Przy 125% odpowiednio 3, 5, 7 i 11, przy 150% 4, 4, 6 i 9. Margines zewnętrzny 0 px. Brak przewijania w poziomie i przycisków poza ekranem. | Osobna zmiana do pilotażu na stanowisku z pięcioma kolumnami |
 | 1B | 22.12.2026 · 4dd3c21 | Dwa konta, drugi klient, odrzucenie obcych pól, reset, uprawnienia, tryb lokalny i odtworzenie kopii testowej SQLite 17. | Do pilotażu ze schematem 18 |
 | 1C | 22.12.2026 · dev-etap1 | Łącznie 416 testów zaliczonych, 1 pominięty. Edge z atrapami API. Sprawdzono tryby tła, kolor pod zdjęciem, wyłączenie ruchu, wylogowanie w drugiej karcie i przeciągnięcie zdjęcia między slotami przy animowanych falach. | Do oceny płynności na stanowisku |
+| 2A | 22.12.2026 dev-etap2 | Chrome, 5 testów. Zamiana, opóźniona wysyłka i doładowanie, limit, zmiana produktu, PODOBNE, reset i błąd zgłoszenia | Do pilotażu |
+| 2B | 22.12.2026 dev-etap2 | Chrome, 3 testy. Enter w nazwie i kolorze, przeciąganie, HTTP bez bezpiecznego kontekstu. Syntetyczny schowek, przezroczysty PNG, wiele obrazów, cofanie. Fizyczny schowek LAN do próby | Do pilotażu |
+| 2C | 22.12.2026 dev-etap2 | Chrome, 2 testy. Oddzielne konta po przeładowaniu, 4 krawędzie, spóźniona atrapa FTP, brak obrazu i wyłączenie. Integracja z 1B pozostaje otwarta | Do pilotażu |
 | 7A | 22.12.2026 · dev-etap7 | 5 testów pomocy. Zestaw WEB 306 zaliczonych, 46 podtestów, 1 pominięty (uprawnienia do dowiązań). Edge z atrapą API, operator i administrator, moduły włączone i wyłączone, odczyt ustawień z SQLite. | Do próby na stanowisku po połączeniu zmian ekranów |
 
 Zrzuty z próby 1A na fikcyjnych danych pozostają lokalnie w `pytest-temp/stage1/`. Test przeglądarkowy w `tests/test_web_backgrounds.py` wymaga Playwright i zmiennej `PICSYNCRA_TEST_BROWSER` ustawionej na `msedge` lub `chrome`. Przed wydaniem pozostają próby ręczne z listy odbioru i pilotaż. Etap 1 nie został opublikowany.

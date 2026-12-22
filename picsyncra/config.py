@@ -94,7 +94,15 @@ def normalize_web_display_settings(value: object) -> dict[str, object]:
 
     candidate = value.get("time_zone") if isinstance(value, dict) else None
     name = str(candidate or "UTC").strip()
+    options = {}
+    if isinstance(value, dict):
+        if isinstance(value.get("slot_paste"), bool):
+            options["slot_paste"] = value["slot_paste"]
+        limit = value.get("slot_undo_limit")
+        if type(limit) is int and 0 <= limit <= 100:
+            options["slot_undo_limit"] = limit
     display: dict[str, object] = {
+        **options,
         "time_zone": name if name in available_display_time_zones() else "UTC"
     }
     # This section is also returned to operators by /api/bootstrap.

@@ -2090,6 +2090,8 @@ function dismissSimilarCandidate(prefix) {
 function acceptSimilarCandidate(prefix) {
   const candidate = similarCandidateForSlot(prefix);
   if (!candidate || candidate.source_prefix !== prefix || state.files.has(prefix)) return false;
+  globalThis.slotUndo?.record(prefix);
+  if (globalThis.slotUndo) bumpSlotRevision(prefix);
   markSlotDeletion(prefix, state.loadedPhotos.get(prefix));
   state.files.set(prefix, {
     file: null,
@@ -6734,6 +6736,7 @@ async function loadPhotosForEntry(entry, options = {}) {
 }
 
 function fillForm(entry, options = {}) {
+  globalThis.slotUndo?.clear();
   state.suppressAutoSearch = true;
   state.loadedEntryOriginal = { ...entry };
   state.slotFits.clear();
@@ -12452,6 +12455,7 @@ productForm.addEventListener("submit", (event) => {
 });
 
 function resetCurrentDraft({ clearOutput = true, status = "" } = {}) {
+  globalThis.slotUndo?.clear();
   state.photoLoadRequestId += 1;
   productForm.reset();
   productForm.elements.product_id.value = "";

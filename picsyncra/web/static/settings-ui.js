@@ -906,6 +906,21 @@ function renderSettingsSlots() {
     "Nazwa w web jest tylko etykieta slotu. ID trafia do EAN_ID, nazwa w pliku jest zapisywana literalnie po usunieciu znakow niedozwolonych, a pole SQL sluzy do aktualizacji bazy.";
   const list = document.createElement("div");
   const addButton = document.createElement("button");
+  const pasteRow = document.createElement("label");
+  const pasteEnabled = document.createElement("input");
+  pasteEnabled.type = "checkbox";
+  pasteEnabled.name = "slot_paste";
+  pasteEnabled.checked = state.settings.web_display?.slot_paste !== false;
+  pasteRow.className = "check-row";
+  pasteRow.append(pasteEnabled, "Wklejanie obrazu do aktywnego slotu");
+  const undoRow = document.createElement("label");
+  const undoLimit = document.createElement("input");
+  undoLimit.type = "number";
+  undoLimit.name = "slot_undo_limit";
+  undoLimit.min = "0";
+  undoLimit.max = "100";
+  undoLimit.value = state.settings.web_display?.slot_undo_limit ?? 20;
+  undoRow.append("Historia cofania zdjęć (0 wyłącza, maks. 100)", undoLimit);
   const similarSettings = state.settings.similar_file_detection || {};
   const similarEnabled = document.createElement("input");
   const similarEnabledRow = document.createElement("label");
@@ -987,7 +1002,7 @@ function renderSettingsSlots() {
     });
   });
   form.append(
-    settingsFieldGroup("Lista slotow", note, similarEnabledRow,
+    settingsFieldGroup("Lista slotow", note, undoRow, pasteRow, similarEnabledRow,
       checkField("help_enabled", "Pomoc i samouczek", state.settings.web_display?.help?.enabled !== false,
         "Wskazówki i przykłady są wspólne dla wszystkich użytkowników i języków."),
       list, actionRow(addButton, detectSqlColumnsButton()))
@@ -1019,6 +1034,8 @@ function renderSettingsSlots() {
             example: row.querySelector('[name="slot_example"]').value,
           }])),
         },
+        slot_undo_limit: Number(data.get("slot_undo_limit")),
+        slot_paste: data.has("slot_paste"),
       },
       "similar_file_detection": {
         enabled: data.has("similar_files_enabled"),

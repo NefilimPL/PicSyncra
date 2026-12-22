@@ -182,3 +182,15 @@ Panel jest przeznaczony do zaufanej sieci LAN albo VPN. Nie wystawiaj tego panel
 <img width="1272" height="307" alt="Panel webowy" src="https://github.com/user-attachments/assets/24eabef8-57e5-431a-9945-52e14d0eb63b" />
 
 <img width="1249" height="362" alt="Panel webowy" src="https://github.com/user-attachments/assets/16118148-3323-4868-8038-75825fbfa1ca" />
+
+## Cofanie zmian w slotach WEB
+
+Kliknij ↶ w prawym dolnym rogu zdjęcia lub pustego slotu po usunięciu. Zamianę lub przeniesienie cofniesz jednym kliknięciem. Gdy przycisk jest nieaktywny, jego opis wskaże slot z nowszą zmianą. Historia znika po zmianie produktu, wyczyszczeniu formularza lub przyjęciu zadania przez kolejkę. Błąd zgłoszenia zachowuje historię. Administrator ustala limit w ustawieniach slotów (domyślnie 20 operacji na formularz, 0 wyłącza, maksymalnie 100).
+
+### Wklejanie zdjęcia
+
+Kliknij podgląd slotu lub przejdź do niego klawiszem Tab i wklej jeden obraz (Ctrl+V). Obraz zastępuje zawartość wskazanego slotu. Możesz to cofnąć przyciskiem ↶. Jeśli przeglądarka nie przekazuje obrazu, przeciągnij plik lub użyj przycisku wyboru pliku. Administrator może wyłączyć wklejanie w ustawieniach slotów.
+
+### Lupa
+
+Włącz Lupę nad slotami, wybierz opóźnienie (150, 400 lub 800 ms) i powiększenie (2×, 3× lub 4×). Zatrzymaj kursor nad zdjęciem. Przeciąganie lub opuszczenie podglądu zamyka lupę. Domyślnie jest wyłączona. Na gałęzi etapu 2 ustawienia są lokalne dla konta w przeglądarce. Bez logowania obowiązują w tej przeglądarce.
