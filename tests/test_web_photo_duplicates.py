@@ -17,6 +17,10 @@ def test_duplicate_pairs(tmp_path):
     rules = {"duplicates": True}
     result = check_photos(paths, rules)
     assert set(result) == {"a.png", "new.png", "pixels.bmp"}
-    assert "a.png" in result["new.png"][0]
+    assert "a.png" == result["new.png"][0]["other"]
     rules.update(similarity=True, threshold=98)
-    assert set(check_photos(paths, rules)) == set(paths) - {"blue.png"}
+    from itertools import combinations
+    expected = {frozenset(pair) for pair in combinations(set(paths) - {"blue.png"}, 2)}
+    actual = {frozenset((prefix, item["other"]))
+              for prefix, warnings in check_photos(paths, rules).items() for item in warnings}
+    assert actual == expected

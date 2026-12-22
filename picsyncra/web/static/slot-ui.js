@@ -904,7 +904,7 @@ function updateOcrSlotIndicator(card, selectedFile, loadedPhoto) {
 }
 
 function updateSlotPreview(prefix) {
-  schedulePhotoChecks();
+  if (state.settings?.photo_checks) schedulePhotoChecks();
   const card = slotGrid.querySelector(`[data-slot-prefix="${prefix}"]`);
   if (!card) {
     renderSlots();
@@ -1273,7 +1273,7 @@ function createSlotNode(slot) {
       input.value = "";
     });
 
-    schedulePhotoChecks();
+    if (state.settings?.photo_checks) schedulePhotoChecks();
     return node;
 }
 
@@ -1474,9 +1474,9 @@ async function refreshPhotoChecks() {
   let checks = state.photoChecks;
   if (checks?.key !== key) {
     const accepted = new Map();
-    for (const [prefix, identity] of Object.entries(identities)) {
-      if (!state.settings?.photo_checks?.duplicates && checks?.identities[prefix] === identity && checks.accepted.has(prefix)) {
-        accepted.set(prefix, checks.accepted.get(prefix));
+    for (const [id, slots] of checks?.accepted || []) {
+      if (slots.every(prefix => identities[prefix] && identities[prefix] === checks.identities[prefix])) {
+        accepted.set(id, slots);
       }
     }
     checks = state.photoChecks = {key, identities, accepted, results: {}};
@@ -1494,24 +1494,33 @@ async function refreshPhotoChecks() {
   }
   if (state.photoChecks !== checks || photoCheckSnapshot().key !== key) return;
   for (const card of slotGrid.querySelectorAll("[data-slot-prefix]")) {
-    card.querySelector(".photo-warning")?.remove();
+    card.querySelectorAll(".photo-warning").forEach(node => node.remove());
     const prefix = card.dataset.slotPrefix;
-    const message = checks.results[prefix]?.join(" ");
-    if (!message || checks.accepted.get(prefix) === message) continue;
-    const note = document.createElement("div");
-    note.className = "photo-warning";
-    note.setAttribute("role", "status");
-    note.textContent = message;
-    const accept = document.createElement("button");
-    accept.type = "button";
-    accept.className = "secondary-button";
-    accept.textContent = message.includes("w slocie") ? "Zostaw oba" : "Akceptuję";
-    accept.addEventListener("click", event => {
-      event.stopPropagation();
-      checks.accepted.set(prefix, message);
-      note.remove();
-    });
-    note.append(" ", accept);
-    card.append(note);
+    const warnings = checks.results[prefix] || [];
+    const quality = warnings.filter(item => typeof item === "string").join(" ");
+    if (quality) appendPhotoWarning(card, checks, [prefix], quality);
+    for (const {other, label} of warnings.filter(item => item.other)) {
+      appendPhotoWarning(card, checks, [prefix, other].sort(), label, other);
+    }
   }
+}
+
+function appendPhotoWarning(card, checks, slots, label, other) {
+  const id = JSON.stringify([slots, label]);
+  if (checks.accepted.has(id)) return;
+  const note = document.createElement("div");
+  note.className = "photo-warning";
+  note.setAttribute("role", "status");
+  note.textContent = other ? `${label} w slocie ${other}.` : label;
+  const accept = document.createElement("button");
+  accept.type = "button";
+  accept.className = "secondary-button";
+  accept.textContent = other ? "Zostaw oba" : "Akceptuję";
+  accept.addEventListener("click", event => {
+    event.stopPropagation();
+    checks.accepted.set(id, slots);
+    refreshPhotoChecks();
+  });
+  note.append(" ", accept);
+  card.append(note);
 }

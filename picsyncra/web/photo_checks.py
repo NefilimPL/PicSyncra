@@ -74,8 +74,8 @@ def compare_slots(prefix, signature, previous, settings, result):
             label = f"Podobne zdjęcie ({score:.1f}%)"
         else:
             continue
-        result.setdefault(prefix, []).append(f"{label} w slocie {other}.")
-        result.setdefault(other, []).append(f"{label} w slocie {prefix}.")
+        result.setdefault(prefix, []).append({"label": label, "other": other})
+        result.setdefault(other, []).append({"label": label, "other": prefix})
     previous[prefix] = signature
 
 
