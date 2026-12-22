@@ -72,6 +72,8 @@ from .pimcore_config import (
 )
 from .slot_utils import normalize_slot_definitions, normalize_sql_column_map
 from .similar_product_files import normalize_similar_file_settings
+
+
 from .product_fields import normalize_product_fields
 from .ocr_settings import OCR_SETTINGS_KEY, normalize_ocr_settings
 from .sql_profiles import additional_sql_profiles
@@ -415,6 +417,7 @@ def _merge_raw_config(raw_config, config_copy):
     raw_slot_defs = raw_config.get(SLOT_DEFS_KEY, config_copy.get(SLOT_DEFS_KEY))
     slot_defs, _ = normalize_slot_definitions(raw_slot_defs)
     config_copy[SLOT_DEFS_KEY] = slot_defs
+    config_copy["photo_checks"] = normalize_photo_checks(raw_config.get("photo_checks"))
     config_copy[SIMILAR_FILE_DETECTION_KEY] = normalize_similar_file_settings(
         raw_config.get(SIMILAR_FILE_DETECTION_KEY), slot_defs
     )
@@ -550,6 +553,7 @@ def load_config(interactive=I):
                 ft: config_copy[ft],
                 u: config_copy[u],
                 SLOT_DEFS_KEY: config_copy.get(SLOT_DEFS_KEY),
+                "photo_checks": normalize_photo_checks(config_copy.get("photo_checks")),
                 SIMILAR_FILE_DETECTION_KEY: normalize_similar_file_settings(
                     config_copy.get(SIMILAR_FILE_DETECTION_KEY),
                     config_copy.get(SLOT_DEFS_KEY, []),
@@ -670,6 +674,7 @@ def load_config(interactive=I):
         raw_slot_defs = raw_config.get(SLOT_DEFS_KEY, config_copy.get(SLOT_DEFS_KEY))
         slot_defs, _ = normalize_slot_definitions(raw_slot_defs)
         config_copy[SLOT_DEFS_KEY] = slot_defs
+        config_copy["photo_checks"] = normalize_photo_checks(raw_config.get("photo_checks"))
         config_copy[SIMILAR_FILE_DETECTION_KEY] = normalize_similar_file_settings(
             raw_config.get(SIMILAR_FILE_DETECTION_KEY), slot_defs
         )
@@ -857,6 +862,7 @@ def save_config(config, raw_config=None, preserve_secrets=None):
         ft: config.get(ft, True),
         u: config.get(u, True),
         SLOT_DEFS_KEY: slot_defs,
+        "photo_checks": normalize_photo_checks(config.get("photo_checks")),
         SIMILAR_FILE_DETECTION_KEY: normalize_similar_file_settings(
             config.get(SIMILAR_FILE_DETECTION_KEY), slot_defs
         ),
@@ -936,3 +942,26 @@ def initialize_config(interactive=I):
     CONFIG.clear()
     CONFIG.update(loaded)
     return CONFIG
+
+
+def normalize_photo_checks(raw):
+    raw = raw if isinstance(raw, dict) else {}
+    slots = {}
+    rules = raw.get("slots")
+    for prefix, values in (rules.items() if isinstance(rules, dict) else ()):
+        if not isinstance(values, dict):
+            continue
+        rule = {}
+        for key in ("width", "height", "max_kb", "min_ratio", "max_ratio"):
+            value = values.get(key)
+            if type(value) in (float, int) and 0 < value <= 1e9:
+                rule[key] = value
+        for key in ("brightness", "blur", "margins", "background"):
+            if values.get(key) is True:
+                rule[key] = True
+        formats = str(values.get("formats") or "").strip()[:100]
+        if formats:
+            rule["formats"] = formats
+        if rule:
+            slots[str(prefix)] = rule
+    return {"slots": slots}

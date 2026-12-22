@@ -5909,6 +5909,7 @@ def create_app() -> FastAPI:
             ),
             "runtime_warning": runtime_info.get("warning"),
             "slots": slots,
+            "photo_checks": config.normalize_photo_checks(config.CONFIG.get("photo_checks")),
             "similar_file_detection": normalize_similar_file_settings(
                 config.CONFIG.get(common.SIMILAR_FILE_DETECTION_KEY), slots
             ),
@@ -6620,6 +6621,19 @@ def create_app() -> FastAPI:
                 if str(photo.get("prefix") or "") in requested_prefixes
             ]
         return JSONResponse({"photos": _enrich_photo_payload(photos), "source": source_key})
+
+    @app.post("/api/photo-checks")
+    def photo_checks_api(request: Request, payload: Dict[str, Any]) -> Dict[str, Any]:
+        from .photo_checks import check_photos
+
+        _require_user(request)
+        rules = config.normalize_photo_checks(config.CONFIG.get("photo_checks"))
+        allowed = {slot["prefix"] for slot in slot_definitions_from_config(config.CONFIG)}
+        tokens = payload.get("slot_tokens")
+        if not isinstance(tokens, dict) or not allowed.issuperset(tokens):
+            raise HTTPException(status_code=400, detail="Niepoprawne sloty.")
+        paths = _image_slot_paths_from_payload(payload)
+        return check_photos(paths, rules, _upload_limits()[1])
 
     @app.post("/api/similar-files")
     async def similar_files_api(request: Request) -> JSONResponse:

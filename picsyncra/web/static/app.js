@@ -6802,6 +6802,7 @@ async function loadBootstrap(options = {}) {
   state.settings = {
     ...(state.settings || {}),
     web_display: payload.web_display || state.settings?.web_display || { time_zone: "UTC" },
+    photo_checks: payload.photo_checks,
     similar_file_detection: payload.similar_file_detection,
   };
   rerenderPanelTimestampViews();

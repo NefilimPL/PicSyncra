@@ -3450,6 +3450,8 @@ def update_settings(payload: dict[str, object]) -> dict[str, object]:
         cfg[SLOT_DEFS_KEY] = slot_defs
         cfg[SQL_COLUMN_MAP_KEY] = sql_map
 
+    if isinstance(payload.get("photo_checks"), dict):
+        cfg["photo_checks"] = config.normalize_photo_checks(payload["photo_checks"])
     similar_payload = payload.get(SIMILAR_FILE_DETECTION_KEY)
     if isinstance(similar_payload, dict):
         cfg[SIMILAR_FILE_DETECTION_KEY] = normalize_similar_file_settings(
@@ -3514,6 +3516,7 @@ def settings_snapshot() -> dict[str, object]:
         "app_secret_set": bool(_text(common.APP_SECRET)),
         "local_file_index": bool(cfg.get(LOCAL_FILE_INDEX_KEY, True)),
         "auto_content_fit": bool(cfg.get(AUTO_CONTENT_FIT_KEY, False)),
+        "photo_checks": config.normalize_photo_checks(cfg.get("photo_checks")),
         SIMILAR_FILE_DETECTION_KEY: normalize_similar_file_settings(
             cfg.get(SIMILAR_FILE_DETECTION_KEY),
             slot_defs,

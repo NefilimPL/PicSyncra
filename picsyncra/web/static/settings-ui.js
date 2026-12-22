@@ -952,6 +952,22 @@ function renderSettingsSlots() {
       similarOption,
       remove
     );
+    const details = document.createElement("details");
+    details.style.gridColumn = "1 / -1";
+    const summary = document.createElement("summary");
+    summary.textContent = "Kontrola jakości (puste pola wyłączają reguły)";
+    details.append(summary);
+    const rule = state.settings.photo_checks?.slots?.[slot.prefix] || {};
+    for (const [key, label] of Object.entries({
+      width: "Min. szerokość (px)", height: "Min. wysokość (px)", max_kb: "Maks. KB",
+      min_ratio: "Min. szer./wys.", max_ratio: "Maks. szer./wys.", formats: "Formaty (np. JPEG, PNG)",
+    })) {
+      details.append(inputField(key, label, rule[key], key === "formats" ? {} : {type:"number", min:0, step:"any"}));
+    }
+    for (const [key, label] of Object.entries({
+      blur: "Rozmycie", brightness: "Jasność", margins: "Marginesy", background: "Białe tło",
+    })) details.append(checkField(key, label, rule[key]));
+    row.append(details);
     list.appendChild(row);
   };
   for (const slot of state.settings.slots || []) {
@@ -997,6 +1013,15 @@ function renderSettingsSlots() {
     });
     return {
       slots,
+      photo_checks: {
+        slots: Object.fromEntries(slotRows.map((row, i) => [
+          slots[i].prefix,
+          Object.fromEntries([...row.querySelectorAll("details input")].map(input => [
+            input.name, input.type === "checkbox" ? input.checked :
+              input.type === "number" ? Number(input.value) : input.value,
+          ])),
+        ])),
+      },
       "similar_file_detection": {
         enabled: data.has("similar_files_enabled"),
         slot_prefixes: selectedSimilarSlotPrefixes(slotRows),

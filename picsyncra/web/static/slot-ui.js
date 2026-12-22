@@ -904,6 +904,7 @@ function updateOcrSlotIndicator(card, selectedFile, loadedPhoto) {
 }
 
 function updateSlotPreview(prefix) {
+  schedulePhotoChecks();
   const card = slotGrid.querySelector(`[data-slot-prefix="${prefix}"]`);
   if (!card) {
     renderSlots();
@@ -1272,6 +1273,7 @@ function createSlotNode(slot) {
       input.value = "";
     });
 
+    schedulePhotoChecks();
     return node;
 }
 
@@ -1444,5 +1446,72 @@ async function refreshOcrSlotStates() {
     } catch (_error) {
       // The next input, recalculation, or OCR completion retries validation.
     }
+  }
+}
+
+function photoCheckSnapshot() {
+  const rules = state.settings?.photo_checks;
+  const tokens = {};
+  const identities = {};
+  for (const {prefix} of state.slots) {
+    if (!rules?.slots?.[prefix] || state.deletedSlots.has(prefix)) continue;
+    const file = state.files.get(prefix);
+    const token = file ? slotFileToken(file) : selectedPhotoToken(state.loadedPhotos.get(prefix), prefix);
+    if (!token) continue;
+    tokens[prefix] = token;
+    identities[prefix] = JSON.stringify([token, slotRevision(prefix), rules.slots[prefix]]);
+  }
+  return { tokens, identities, key: JSON.stringify([identities, rules]) };
+}
+
+function schedulePhotoChecks() {
+  clearTimeout(state.photoCheckTimer);
+  state.photoCheckTimer = setTimeout(refreshPhotoChecks, 100);
+}
+
+async function refreshPhotoChecks() {
+  const { tokens, identities, key } = photoCheckSnapshot();
+  let checks = state.photoChecks;
+  if (checks?.key !== key) {
+    const accepted = new Map();
+    for (const [prefix, identity] of Object.entries(identities)) {
+      if (checks?.identities[prefix] === identity && checks.accepted.has(prefix)) {
+        accepted.set(prefix, checks.accepted.get(prefix));
+      }
+    }
+    checks = state.photoChecks = {key, identities, accepted, results: {}};
+    slotGrid.querySelectorAll(".photo-warning").forEach(node => node.remove());
+    if (!Object.keys(tokens).length) return;
+    try {
+      checks.results = await requestJson("/api/photo-checks", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({slot_tokens: tokens}),
+      });
+    } catch {
+      if (state.photoChecks === checks) state.photoChecks = null;
+      return;
+    }
+  }
+  if (state.photoChecks !== checks || photoCheckSnapshot().key !== key) return;
+  for (const card of slotGrid.querySelectorAll("[data-slot-prefix]")) {
+    card.querySelector(".photo-warning")?.remove();
+    const prefix = card.dataset.slotPrefix;
+    const message = checks.results[prefix]?.join(" ");
+    if (!message || checks.accepted.get(prefix) === message) continue;
+    const note = document.createElement("div");
+    note.className = "photo-warning";
+    note.setAttribute("role", "status");
+    note.textContent = message;
+    const accept = document.createElement("button");
+    accept.type = "button";
+    accept.className = "secondary-button";
+    accept.textContent = "Akceptuję";
+    accept.addEventListener("click", event => {
+      event.stopPropagation();
+      checks.accepted.set(prefix, message);
+      note.remove();
+    });
+    note.append(" ", accept);
+    card.append(note);
   }
 }
