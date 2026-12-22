@@ -17,6 +17,7 @@ from .process_queue import MaintenanceInProgress, OwnerQueueLimit, ProcessQueueF
 class ProcessApiDependencies:
     current_user: Callable[[Request], str]
     queue: Any = None
+    retry_service: Callable | None = None
     stage_form: Callable[[Request], Awaitable[Any]] | None = None
     cache_scope: Callable[[Request, str], str] | None = None
     job_store: Callable[..., dict[str, Any]] | None = None
@@ -83,6 +84,17 @@ def build_process_router(dependencies: ProcessApiDependencies) -> APIRouter:
             reservation.release()
             raise
         return username, job
+
+    @router.post("/api/process-jobs/{job_id}/retry/{stage}")
+    def retry_stage(request: Request, job_id: str, stage: str, check: bool = False):
+        username = dependencies.current_user(request)
+        if dependencies.retry_service is None or stage not in ("ftp", "sql"):
+            raise HTTPException(404, "Brak etapu do ponowienia.")
+        owner, service = dependencies.retry_service(request)
+        scope = dependencies.cache_scope(request, username)
+        return service.submit(owner, job_id, stage, dependencies.queue,
+                              lambda: _reserve_process_capacity(dependencies.queue, scope),
+                              check=check)
 
     @router.get("/api/process-jobs")
     def process_jobs(request: Request, limit: int = 20) -> dict[str, Any]:

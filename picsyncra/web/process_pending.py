@@ -28,6 +28,7 @@ def save_pending(job, root, *, resolve_token, state='queued'):
             tokens[key] = dict(path=resolve_token(value, require_exists=False), staged=False)
             form.trusted_paths[key] = tokens[key]['path']
     payload = {key: job[key] for key in ('id', 'username', 'cache_scope', 'created_at', 'created_time')}
+    payload["owner_id"] = job.get("owner_id", "")
     payload.update(state=state, fields=form.fields, tokens=tokens,
                    uploads={key: dict(path=Path(value.path).relative_to(directory).as_posix(), filename=value.filename)
                             for key, value in form.uploads.items()})

@@ -360,6 +360,9 @@ def _normalize_security_settings(raw_settings):
         "antivirus_scan_uploads": bool(
             raw.get("antivirus_scan_uploads", defaults.get("antivirus_scan_uploads", False))
         ),
+        "web_retry": bool(raw.get("web_retry", True)),
+        "web_notifications": bool(raw.get("web_notifications", True)),
+        "editing_mode": raw.get("editing_mode") if raw.get("editing_mode") in ("info", "warning") else "off",
         "show_active_web_users": bool(
             raw.get("show_active_web_users", defaults.get("show_active_web_users", False))
         ),

@@ -132,6 +132,8 @@ from ..sqlite_maintenance import repair_sqlite_database
 from ..workflow_utils import build_product_directory, parse_slot_filename, sanitize_path_segment
 from . import upload_staging
 from .active_clients import ActiveClientRegistry
+from .user_notifications import Notifications
+from .process_retry import RetryService, build_manifest, remote_names, transfer_version
 from .process_progress import ProcessProgressGate
 from .process_api import ProcessApiDependencies, build_process_router
 from .process_models import (
@@ -334,6 +336,9 @@ class _ProcessQueueReference:
     @property
     def limits(self) -> Any:
         return _PROCESS_QUEUE.limits
+
+    def submit(self, reservation, job_id, run):
+        return _PROCESS_QUEUE.submit(reservation, job_id, run)
 
     def reserve(self, cache_scope: str) -> QueueReservation:
         return _PROCESS_QUEUE.reserve(cache_scope)
@@ -2146,6 +2151,10 @@ def _sync_result_to_ftp(
                     "provider_error": error,
                 }
             )
+    for filename, outcome in payload.get("upload_outcomes", {}).items():
+        slot = _transfer_slot(filename)
+        if slot in slot_results:
+            slot_results[slot]["upload_status"] = outcome
     for item in slot_results.values():
         item["elapsed_ms"] = elapsed_ms
     payload["slot_results"] = [slot_results[key] for key in sorted(slot_results)]
@@ -2351,6 +2360,7 @@ def _sync_result_to_sql(
             except Exception:
                 pass
         payload["rolled_back"] = rollback_succeeded
+        payload["before_write"] = not attempted_slots and not requested_clears
         for slot, item in slot_results.items():
             was_successful = item["status"] in {"updated", "cleared"}
             item.update(
@@ -3613,11 +3623,16 @@ def _process_upload_snapshot(
                 explicit_prefixes=explicit_slot_prefixes,
             )
         )
+        retry_sources = [item.path for item in result.saved_files]
+        ftp_version = transfer_version(retry_sources, config.CONFIG, "ftp")
+        sql_version = transfer_version(retry_sources, config.CONFIG, "sql")
         ftp_result = _sync_result_to_ftp(
             result,
             ftp_delete_candidates,
             skip_upload_prefixes=skip_upload_prefixes,
         )
+        if ftp_result.get("error"):
+            ftp_result["input_version"] = ftp_version
         timings.append(
             _timing_item(
                 "ftp",
@@ -3666,6 +3681,8 @@ def _process_upload_snapshot(
                 if item.get("sql") or item.get("ftp_filename") or item.get("local_path")
             },
         )
+        if sql_result.get("error"):
+            sql_result["input_version"] = sql_version
         timings.append(
             _timing_item(
                 "sql",
@@ -4066,6 +4083,20 @@ def _persist_process_job_snapshot(
         force=force,
     ):
         _persist_process_job(job)
+    if forget and job.get("owner_id") and _security_settings()["web_notifications"]:
+        try:
+            manifest = {}
+            result = job.get("result") or {}
+            if _security_settings()["web_retry"] and result.get("saved_files"):
+                product = dict(job.get("entry") or {})
+                product["product_id"] = (result.get("entry") or {}).get("product_id") or product.get("product_id")
+                try:
+                    manifest = build_manifest(product, result, config.CONFIG)
+                except (OSError, ValueError, KeyError) as exc:
+                    log_error(f"Brak źródła ponowienia {job_id}: {exc}")
+            Notifications(observability_store()).record(job, manifest)
+        except Exception as exc:
+            log_error(f"Nie zapisano powiadomienia {job_id}: {exc}")
     if forget:
         _PROCESS_PROGRESS_GATE.forget(job_id)
 
@@ -4288,6 +4319,7 @@ def _restore_pending_process_jobs() -> None:
             reservation = _PROCESS_QUEUE.reserve(saved['cache_scope'], restoring=True)
             job = _new_process_job(username=saved['username'], cache_scope=saved['cache_scope'],
                                    form=saved['form'], status='queued')
+            job["owner_id"] = saved.get("owner_id", "")
             job.update({key: saved[key] for key in ('id', 'created_at', 'created_time')})
             with _PROCESS_JOBS_LOCK:
                 _PROCESS_JOBS[job['id']] = job
@@ -4310,6 +4342,7 @@ def _queue_process_job(
     job = _new_process_job(
         username=username, cache_scope=cache_scope, form=form, status="queued"
     )
+    job["owner_id"] = (find_user(username) or {}).get("id", "")
     job_id = str(job["id"])
     from .process_pending import save_pending, mark_state
     # This write is required for acceptance, unlike optional job telemetry.
@@ -5673,6 +5706,10 @@ def create_app() -> FastAPI:
         cleanup_web_ftp_cache(force=True)
         cleanup_web_upload_cache(force=True)
         _restore_pending_process_jobs()
+        try:
+            make_retry_service().restore(_PROCESS_QUEUE)
+        except Exception as exc:
+            log_error(f"Nie odtworzono ponowień: {exc}")
         try:
             _prune_live_events_if_due(force=True)
         except Exception as exc:
@@ -7983,10 +8020,64 @@ def create_app() -> FastAPI:
         with _PROCESS_JOBS_LOCK:
             return dict(_PROCESS_JOBS.get(job_id) or {})
 
+    def notification_owner(request: Request) -> str:
+        user = _current_user_payload(request)
+        if not user.get("id") or not user.get("enabled") or not _security_settings()["web_notifications"]:
+            raise HTTPException(status_code=403, detail="Powiadomienia są niedostępne.")
+        return str(user["id"])
+
+    @app.get("/api/me/notifications")
+    def notifications(request: Request) -> JSONResponse:
+        owner = notification_owner(request)
+        items = Notifications(observability_store()).list(owner)
+        return JSONResponse({"owner_id": owner, "items": items}, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/me/notifications/{job_id}/read")
+    def read_notification(request: Request, job_id: str):
+        owner = notification_owner(request)
+        Notifications(observability_store()).read(owner, job_id)
+        return {"ok": True}
+
+    @app.post("/api/me/editing")
+    def editing(request: Request, original: dict[str, Any]) -> dict[str, Any]:
+        username = _require_user(request)
+        mode = _security_settings()["editing_mode"]
+        pid = str(original.get("product_id") or "").strip() if mode != "off" else ""
+        concurrent = _ensure_active_client_registry().editing(
+            username, _request_presence_client_id(request), pid
+        )
+        changed = False
+        if pid and pid.upper() != "BRAK-EAN":
+            current = find_entry_by_identity(product_id=pid)
+            changed = current is None or any(
+                str(current.get(field) or "") != str(original.get(field) or "")
+                for field in ("ean", "name", "type_name", "model", "color1", "color2", "color3", "extra")
+            )
+        return {"mode": mode, "concurrent": concurrent, "changed": changed}
+
+    def retry_allowed(owner):
+        user = find_user_by_id(owner)
+        security = _security_settings()
+        return (user and user.get("enabled") and not user.get("locked")
+                and security["web_retry"] and security["web_notifications"])
+
+    def retry_service(request: Request):
+        return notification_owner(request), make_retry_service()
+
+    def make_retry_service():
+        return RetryService(
+            Notifications(observability_store()), lambda: config.CONFIG,
+            lambda pid: find_entry_by_identity(product_id=pid), retry_allowed,
+            lambda: settings.l, remote_names,
+            lambda cfg, folder, names: sync_remote_files(cfg, folder, names, [], set()),
+            _sync_result_to_sql,
+        )
+
     process_router = build_process_router(
         ProcessApiDependencies(
             current_user=lambda request: _require_user(request),
             queue=_PROCESS_QUEUE_REFERENCE,
+            retry_service=retry_service,
             stage_form=_stage_process_form,
             cache_scope=_user_cache_scope,
             job_store=_queue_process_job,

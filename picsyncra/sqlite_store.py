@@ -1530,6 +1530,34 @@ class SqliteStore:
                     event_id TEXT NOT NULL UNIQUE
                 );
 
+                CREATE TABLE IF NOT EXISTS web_retry_queue (
+                    retry_id TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    manifest TEXT NOT NULL,
+                    started INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS web_process_retries (
+                    owner_id TEXT NOT NULL,
+                    job_id TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    manifest TEXT NOT NULL,
+                    retry_id TEXT,
+                    PRIMARY KEY(owner_id, job_id, stage)
+                );
+                CREATE TABLE IF NOT EXISTS web_notifications (
+                    owner_id TEXT NOT NULL,
+                    job_id TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    product_id TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    created REAL NOT NULL,
+                    seen INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY(owner_id, job_id, stage)
+                );
+                CREATE INDEX IF NOT EXISTS web_notifications_recent
+                    ON web_notifications(owner_id, created DESC);
+
                 CREATE TABLE IF NOT EXISTS job_runs (
                     id TEXT PRIMARY KEY,
                     username TEXT NOT NULL DEFAULT '',

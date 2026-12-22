@@ -205,3 +205,19 @@ Kliknij podgląd slotu lub przejdź do niego klawiszem Tab i wklej jeden obraz (
 ### Lupa
 
 Włącz Lupę nad slotami, wybierz opóźnienie (150, 400 lub 800 ms) i powiększenie (2×, 3× lub 4×). Zatrzymaj kursor nad zdjęciem. Przeciąganie lub opuszczenie podglądu zamyka lupę. Domyślnie jest wyłączona. Na gałęzi etapu 2 ustawienia są lokalne dla konta w przeglądarce. Bez logowania obowiązują w tej przeglądarce.
+
+## Równoczesna edycja
+
+W ustawieniach bezpieczeństwa administrator wybiera tryb wyłączony (domyślny), informację lub ostrzeżenie. Panel porównuje pola zapisanego produktu z wczytanym wpisem oraz wykrywa inne karty z tym samym ID. Sprawdza je co 20 sekund i przed wysłaniem. Zamknięcie karty lub zmiana produktu zwalnia obecność. Po utracie sieci wygasa ona po trzech minutach. Sama obecność drugiej karty nie blokuje zapisu. W trybie ostrzeżenia, jeśli pola wpisu uległy zmianie, można kontynuować zapis lub wrócić do formularza. Zmiany samej zawartości zdjęć nie są wykrywane przez tę kontrolę.
+
+## Powiadomienia o zadaniach
+
+Dzwonek pokazuje do 50 wyników bieżącego konta, najpierw nieprzeczytane. Błędy jednego zadania są zgrupowane. Kliknij ID produktu, by go wczytać, lub wybierz „Oznacz jako przeczytane”. Stan odczytu pozostaje po ponownym logowaniu. Administrator może wyłączyć gromadzenie i wyświetlanie nowych wyników w ustawieniach bezpieczeństwa. Zapisane wyniki pozostają w bazie.
+
+## Ponawianie z powiadomień
+
+Wybierz „Sprawdź FTP” lub „Sprawdź SQL”. Po weryfikacji możesz ponowić konkretny etap. Dzwonek pokaże wynik. Administrator może wyłączyć tę funkcję w ustawieniach bezpieczeństwa.
+
+- FTP sprawdza aktualny katalog na serwerze. Wysyła tylko brakujące pliki bez potwierdzonego sukcesu. Istniejące pliki, w tym potencjalnie niepełne, wymagają sprawdzenia przez operatora. Błąd odczytu katalogu uniemożliwia ponowienie.
+- SQL można ponowić dla zdjęć, gdy błąd wystąpił przed pierwszą próbą zapisu. Panel nie powtarza usuwania ani poleceń o nieznanym wyniku.
+- Zmiana produktu, zdjęcia, konfiguracji celu lub uprawnień może uniemożliwić ponowienie. Dwukrotne zgłoszenie tego samego etapu wskazuje jedno zadanie. Po restarcie panel wznawia oczekujące ponowienia. Jeśli wysyłka już się rozpoczęła, informuje o niepewnym wyniku i nie wysyła automatycznie po raz drugi.

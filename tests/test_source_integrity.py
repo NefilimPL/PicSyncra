@@ -379,9 +379,14 @@ class SourceIntegrityTests(unittest.TestCase):
         poll_start = js_source.index("async function pollBackendHealth")
         poll_end = js_source.index("function setBackendHealthDetailsExpanded", poll_start)
         poll_source = js_source[poll_start:poll_end]
-        visibility_start = js_source.index('document.addEventListener("visibilitychange"')
-        visibility_end = js_source.index("});", visibility_start) + 3
-        visibility_source = js_source[visibility_start:visibility_end]
+        visibility_handlers = re.findall(
+            r'^document\.addEventListener\("visibilitychange".*?^}\);',
+            js_source,
+            re.MULTILINE | re.DOTALL,
+        )
+        health_handlers = [handler for handler in visibility_handlers if "healthPollGeneration" in handler]
+        self.assertEqual(len(health_handlers), 1)
+        visibility_source = health_handlers[0]
 
         self.assertIn("new AbortController()", poll_source)
         self.assertIn("requestGeneration !== healthPollGeneration", poll_source)

@@ -146,31 +146,31 @@
 
 **Pliki** — `active_clients.py`, `app.py`, `process_api.py`, `static/app.js`, `static/settings-ui.js`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_active_clients_registry.py`. Dwie sesje tego samego produktu widzą ostrzeżenie. Dwa nowe formularze bez EAN nie powodują konfliktu.
-- [ ] Uruchom `python -m pytest -q tests/test_active_clients_registry.py --tb=short` przed zmianą.
-- [ ] Powiąż obecność z `product_id` i kartą. Odświeżaj aktywność, zwalniaj po zmianie produktu i przekroczeniu czasu. Dodaj administratorowi tryb wyłączony, informację i ostrzeżenie.
-- [ ] Powtórz testy. Sprawdź zamknięcie karty, utratę sieci i nowszą wersję wpisu przed zapisem. Nie wprowadzaj automatycznej blokady.
-- [ ] Zapisz wynik odbioru 4A i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_active_clients_registry.py`. Dwie sesje tego samego produktu widzą ostrzeżenie. Dwa nowe formularze bez EAN nie powodują konfliktu.
+- [x] Uruchom `python -m pytest -q tests/test_active_clients_registry.py --tb=short` przed zmianą.
+- [x] Powiąż obecność z `product_id` i kartą. Odświeżaj aktywność, zwalniaj po zmianie produktu i przekroczeniu czasu. Dodaj administratorowi tryb wyłączony, informację i ostrzeżenie.
+- [x] Powtórz testy. Sprawdź zamknięcie karty, utratę sieci i nowszą wersję wpisu przed zapisem. Nie wprowadzaj automatycznej blokady.
+- [x] Zapisz wynik odbioru 4A i przygotuj osobną zmianę.
 
 ### 4B. Trwałe powiadomienia
 
 **Pliki** — `process_queue.py`, `process_api.py`, `+user_notifications.py`, `app.py`, `static/app.js`, `static/index.html`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_user_notifications.py`. Błąd po zamknięciu karty jest widoczny po restarcie i logowaniu tylko dla właściciela zadania. Ponowne odebranie wyniku nie powiela wpisu.
-- [ ] Uruchom `python -m pytest -q tests/test_web_user_notifications.py --tb=short` przed zmianą.
-- [ ] Zapisuj wynik po stronie serwera w SQLite według konta, zadania i etapu. Dodaj `GET /api/me/notifications` i oznaczenie odczytu. Wyświetl krótki komunikat, dzwonek i odnośnik do produktu.
-- [ ] Powtórz testy. Sprawdź grupowanie awarii, zachowanie po odczycie i brak technicznych szczegółów w treści użytkownika. Pozostaw e-maile i logi administratora.
-- [ ] Zapisz wynik odbioru 4B i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_user_notifications.py`. Błąd po zamknięciu karty jest widoczny po restarcie i logowaniu tylko dla właściciela zadania. Ponowne odebranie wyniku nie powiela wpisu.
+- [x] Uruchom `python -m pytest -q tests/test_web_user_notifications.py --tb=short` przed zmianą.
+- [x] Zapisuj wynik po stronie serwera w SQLite według konta, zadania i etapu. Dodaj `GET /api/me/notifications` i oznaczenie odczytu. Wyświetl krótki komunikat, dzwonek i odnośnik do produktu.
+- [x] Powtórz testy. Sprawdź grupowanie awarii, zachowanie po odczycie i brak technicznych szczegółów w treści użytkownika. Pozostaw e-maile i logi administratora.
+- [x] Zapisz wynik odbioru 4B i przygotuj osobną zmianę.
 
 ### 4C. Ponawianie błędnych etapów
 
 **Pliki** — `process_api.py`, `process_queue.py`, `process_progress.py`, `static/process-jobs.js`, `user_notifications.py`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_process_api.py`. Po błędzie jednego pliku ponowienie nie wysyła ponownie udanych plików. Podwójne kliknięcie tworzy jedno zadanie.
-- [ ] Uruchom `python -m pytest -q tests/test_web_process_api.py --tb=short` przed zmianą.
-- [ ] Zapisuj wynik etapów i wersję wejścia. Dodaj akcję Ponów tylko przy potwierdzonym niepowodzeniu i niezmienionym źródle. Sprawdź właściciela i aktualne uprawnienia.
-- [ ] Powtórz testy. Zasymuluj zerwanie połączenia po wysłaniu, zmianę produktu i wygasły plik. Przy nieznanym skutku sprawdź stan docelowy przed ponowieniem. Pokaż wynik w powiadomieniach.
-- [ ] Zapisz wynik odbioru 4C i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_process_api.py`. Po błędzie jednego pliku ponowienie nie wysyła ponownie udanych plików. Podwójne kliknięcie tworzy jedno zadanie.
+- [x] Uruchom `python -m pytest -q tests/test_web_process_api.py --tb=short` przed zmianą.
+- [x] Zapisuj wynik etapów i wersję wejścia. Dodaj akcję Ponów tylko przy potwierdzonym niepowodzeniu i niezmienionym źródle. Sprawdź właściciela i aktualne uprawnienia.
+- [x] Powtórz testy. Zasymuluj zerwanie połączenia po wysłaniu, zmianę produktu i wygasły plik. Przy nieznanym skutku sprawdź stan docelowy przed ponowieniem. Pokaż wynik w powiadomieniach.
+- [x] Zapisz wynik odbioru 4C i przygotuj osobną zmianę.
 
 ### 5A. Wersje robocze
 
@@ -242,6 +242,13 @@
 - [x] Powtórz testy. Przejdź instrukcje na koncie zwykłym i administratora z wyłączonymi modułami. Pomiń niedostępne elementy i sprawdź, że prezentacja nie zapisuje danych.
 - [x] Zapisz wynik odbioru 7A i przygotuj osobną zmianę.
 
+## Próby etapu 4
+
+- [x] Migracja i odtworzenie testowej kopii SQLite z 3dbcbef. Zestaw odbiorowy oraz testy rejestru, wyników, ponawiania, kolejki, FTP, konfiguracji i SQLite.
+- [x] Chrome z atrapami API. Enter w nazwie i kolorze, przeciąganie między slotami, PODOBNE, zgłoszenie formularza bez EAN i nieaktywna edycja PIM bez EAN.
+- [x] Zmiana konta, odczyt, restart magazynu, wyłączanie funkcji i odmowa ponowienia po zmianie uprawnień.
+- [ ] Próba stanowiskowa z operatorem i administratorem przed udostępnieniem zespołowi.
+
 ## Odbiór każdego wydania
 
 - [ ] Uruchom `python -m pytest -q tests/test_web_ui_integrity.py tests/test_web_app_files.py tests/test_web_smoke_ci.py tests/test_web_workflow.py tests/test_web_draft_validation.py --tb=short` oraz testy zadań wydania.
@@ -261,6 +268,9 @@
 | 3B | 22.12.2026 · dev-etap3 | 10 syntetycznych par, 6 trafień, 4 prawidłowe rozróżnienia, 0 fałszywych alarmów i 0 przeoczeń przy 98%. Akceptacja obu slotów w Edge. | Podobieństwo wyłączone do oceny zdjęć firmowych |
 | 3C | 22.12.2026 · dev-etap3 | Sprawdzono opcjonalny EAN lokalny, walidator PIM, przełączniki i pojedynczy komunikat po zmianie modelu i koloru. | Do pilotażu |
 | 3D | 22.12.2026 · dev-etap3 | 35 osobnych ID bez EAN, bez odpytywania FTP i SQL, odróżnienie braku od nieznanego stanu, anulowanie i otwarcie wariantu. | Do pilotażu |
+| 4A | 2026-12-22 dev-etap4 | 12 testów rejestru, 17 regresji, Chrome z atrapą API | Do próby stanowiskowej |
+| 4B | 2026-12-22 dev-etap4 | 2 testy SQLite i Chrome z atrapą API, odczyt i zmiana konta | Do próby stanowiskowej |
+| 4C | 2026-12-22 dev-etap4 | Łącznie 478 testów i 46 podtestów, 1 pominięty (symlink Windows). Chrome z atrapami API | Do próby stanowiskowej |
 | 7A | 22.12.2026 · dev-etap7 | 5 testów pomocy. Zestaw WEB 306 zaliczonych, 46 podtestów, 1 pominięty (uprawnienia do dowiązań). Edge z atrapą API, operator i administrator, moduły włączone i wyłączone, odczyt ustawień z SQLite. | Do próby na stanowisku po połączeniu zmian ekranów |
 
 Zrzuty z próby 1A na fikcyjnych danych pozostają lokalnie w `pytest-temp/stage1/`. Test przeglądarkowy w `tests/test_web_backgrounds.py` wymaga Playwright i zmiennej `PICSYNCRA_TEST_BROWSER` ustawionej na `msedge` lub `chrome`. Przed wydaniem pozostają próby ręczne z listy odbioru i pilotaż. Etap 1 nie został opublikowany.

@@ -551,25 +551,11 @@ function activePresenceClientId() {
   if (state.activePresenceClientId) {
     return state.activePresenceClientId;
   }
-  const key = "picsyncra-active-presence-client-id";
-  try {
-    const stored = sessionStorage.getItem(key);
-    if (stored) {
-      state.activePresenceClientId = stored;
-      return stored;
-    }
-  } catch (_error) {
-    // Session storage can be disabled; keep the generated ID in memory for this page.
-  }
+  // A duplicated tab inherits sessionStorage. Each document needs its own ID.
   const generated =
     window.crypto?.randomUUID?.() ||
     `client-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
   state.activePresenceClientId = generated;
-  try {
-    sessionStorage.setItem(key, generated);
-  } catch (_error) {
-    // In-memory ID is enough when storage is unavailable.
-  }
   return generated;
 }
 
@@ -3457,7 +3443,106 @@ function processJobIsActive(job = {}) {
   return ["queued", "running"].includes(job.status || "");
 }
 
+const bell = document.querySelector("#notificationBell");
+const inbox = document.querySelector("#notificationPanel");
+let inboxGeneration = 0;
+let jobGeneration = 0;
+
+function clearAccountResults() {
+  clearInbox();
+  jobGeneration++;
+  closeProcessAlert();
+  processAlertEntry.textContent = "";
+  processAlertMessage.textContent = "";
+  state.processJobs.clear();
+  state.acknowledgedProcessAlerts.clear();
+  if (state.processJobsController) state.processJobsController.activeJob = null;
+  if (formStatus.textContent.startsWith("Zadanie w tle")) formStatus.textContent = "";
+}
+
+function clearInbox() {
+  inboxGeneration++;
+  bell.hidden = true;
+  inbox.hidePopover?.();
+  inbox.replaceChildren();
+}
+
+function notificationAction(row, title, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = title;
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      await action(button);
+    } catch {
+      button.textContent = "Nie udało się. Spróbuj ponownie";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  row.append(button);
+}
+
+async function refreshInbox() {
+  const owner = state.currentUser?.id;
+  if (!owner || document.hidden || state.security.web_notifications === false) return clearInbox();
+  const generation = ++inboxGeneration;
+  try {
+    const data = await requestJson("/api/me/notifications", { cache: "no-store" });
+    if (generation !== inboxGeneration) return;
+    if (data.owner_id !== owner || state.currentUser?.id !== owner) return clearAccountResults();
+    const unread = data.items.filter(item => !item.read).length;
+    bell.hidden = false;
+    bell.textContent = unread ? `🔔 ${unread}` : "🔔";
+    bell.setAttribute("aria-label", `Powiadomienia, nieprzeczytane ${unread}`);
+    inbox.textContent = data.items.length ? "Wyniki zadań" : "Brak powiadomień";
+    for (const item of data.items) {
+      const row = document.createElement("article");
+      const message = document.createElement(item.read ? "div" : "strong");
+      message.textContent = formatPanelTimestamp(item.created, { epochUnit: "seconds" }) + " · " + item.message;
+      row.append(message);
+      if (item.product_id) notificationAction(row, "Otwórz " + item.product_id, async () => {
+        const result = await requestJson("/api/entries/search?product_id=" + encodeURIComponent(item.product_id));
+        const entry = result.entries.find(e => e.product_id === item.product_id);
+        if (!entry) throw new Error();
+        if (row.isConnected && confirmPageExit()) {
+          inbox.hidePopover();
+          fillForm(entry, { loadPhotos: true });
+        }
+      });
+      if (!item.read) notificationAction(row, "Oznacz jako przeczytane", async () => {
+        await requestJson("/api/me/notifications/" + encodeURIComponent(item.job_id) + "/read", {method: "POST"});
+        await refreshInbox();
+      });
+      if (state.security.web_retry !== false) {
+        PicSyncra.retryActions(row, item, notificationAction, requestJson, refreshInbox);
+      }
+      inbox.append(row);
+    }
+  } catch {
+    if (generation === inboxGeneration) clearAccountResults();
+  }
+}
+
+window.addEventListener("pagehide", clearAccountResults);
+window.addEventListener("storage", event => {
+  if (event.key === "picsyncra-logout") clearAccountResults();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) clearAccountResults();
+  else refreshInbox();
+});
+window.addEventListener("focus", refreshInbox);
+window.setInterval(() => {
+  if (!document.hidden && !inbox.matches(":popover-open")) refreshInbox();
+}, 30000);
+
 function processJobProblemMessages(job = {}) {
+  if (state.security?.web_notifications !== false) {
+    if (job.status === "failed") return ["Nie udało się zakończyć zadania."];
+    return job.warning_messages?.length ? ["Sprawdź wynik zadania w powiadomieniach."] : [];
+  }
   if (job.status === "failed") {
     return [job.error || "Zadanie nie powiodlo sie."];
   }
@@ -3652,10 +3737,11 @@ function renderProcessQueue(payload = state.processQueue) {
 }
 
 async function fetchProcessJobs({ activeJob } = {}) {
+  const generation = jobGeneration;
   const payload = await requestJson("/api/process-jobs/active");
   const previousJobId = activeJob?.job_id || "";
   const activeJobIds = new Set((payload.jobs || []).map((job) => job.job_id));
-  if (previousJobId && !activeJobIds.has(previousJobId)) {
+  if (previousJobId && activeJob.username === state.currentUser?.username && !activeJobIds.has(previousJobId)) {
     try {
       payload.completedJob = await requestJson(
         `/api/process-jobs/${encodeURIComponent(previousJobId)}`
@@ -3668,7 +3754,7 @@ async function fetchProcessJobs({ activeJob } = {}) {
       };
     }
   }
-  return payload;
+  return generation === jobGeneration && !document.hidden ? payload : {jobs: []};
 }
 
 function renderProcessJobs(payload = {}) {
@@ -3707,6 +3793,7 @@ function updateProcessJobFromPayload(job = {}) {
       updateRuntimeMetrics();
     }
   }
+  refreshInbox();
   const messages = processJobProblemMessages(merged);
   if (messages.length) {
     showProcessJobAlert(merged);
@@ -3725,11 +3812,13 @@ function trackProcessJob(job = {}) {
 }
 
 async function loadRecentProcessJobs() {
+  const generation = jobGeneration;
   const payload = await requestJson("/api/process-jobs?limit=10");
+  if (generation !== jobGeneration || document.hidden) return;
   for (const job of payload.jobs || []) {
     if (processJobIsActive(job)) {
       trackProcessJob(job);
-    } else if (processJobProblemMessages(job).length) {
+    } else if (state.security.web_notifications === false && processJobProblemMessages(job).length) {
       updateProcessJobFromPayload(job);
     }
   }
@@ -6318,6 +6407,7 @@ function continueBrowserBackNavigation() {
 }
 
 function setupPageExitGuards() {
+  window.setInterval(refreshEditing, 20000);
   window.addEventListener("pagehide", () => {
     notifyActiveUsersPresenceLeave();
   });
@@ -6770,10 +6860,38 @@ async function loadPhotosForEntry(entry, options = {}) {
   }
 }
 
+let editingRequest = 0;
+
+async function refreshEditing() {
+  const request = ++editingRequest;
+  const notice = document.querySelector("#editingNotice");
+  const original = state.loadedEntryOriginal;
+  if (!original?.product_id || !state.security?.editing_mode || state.security.editing_mode === "off") {
+    notice.hidden = true;
+    if (!state.editingActive) return;
+  }
+  state.editingActive = Boolean(original?.product_id);
+  try {
+    const status = await requestJson("/api/me/editing", {
+      method: "POST", timeoutMs: 2000, body: JSON.stringify(original || {}),
+      headers: { "Content-Type": "application/json" },
+    });
+    if (request !== editingRequest || !original?.product_id) return;
+    notice.hidden = !status.concurrent && !status.changed;
+    notice.textContent = (status.mode === "warning" ? "⚠ Uwaga! " : "") +
+      (status.changed ? "Wpis zmienił się od wczytania. " : "") +
+      (status.concurrent ? "Ten produkt jest otwarty w innej karcie." : "");
+    return status;
+  } catch {
+    if (request === editingRequest) notice.hidden = true;
+  }
+}
+
 function fillForm(entry, options = {}) {
   globalThis.slotUndo?.clear();
   state.suppressAutoSearch = true;
   state.loadedEntryOriginal = { ...entry };
+  if (state.security?.editing_mode || state.editingActive) refreshEditing();
   state.slotFits.clear();
   state.deletedSlots.clear();
   state.slotSources.clear();
@@ -6865,6 +6983,7 @@ async function loadBootstrap(options = {}) {
   updateAdminUi();
   applyTimingDetailsVisibility();
   pollLogStatus().catch(() => {});
+  refreshInbox();
   loadRecentProcessJobs().catch(() => {});
   refreshGithubStatus().catch(() => {});
   state.lists = payload.lists || {};
@@ -12406,6 +12525,19 @@ async function submitProductForm() {
     ensureSlotUploadsReady();
     setBusy(true, "Sprawdzanie list...");
     await ensureProductListValues();
+    if (state.loadedEntryOriginal?.product_id) {
+      const original = state.loadedEntryOriginal;
+      const status = await refreshEditing();
+      if (original !== state.loadedEntryOriginal) {
+        setBusy(false, "Formularz się zmienił. Sprawdź dane przed zapisem.");
+        return;
+      }
+      if (status?.mode === "warning" && status.changed &&
+          !window.confirm("Wpis zmienił się od wczytania. Czy mimo to zapisać swoje zmiany?")) {
+        setBusy(false, "Wstrzymano zapis. Sprawdź nowszy wpis.");
+        return;
+      }
+    }
     if (pendingSimilarCandidatePrefixes().length) {
       setBusy(false, "");
       openSimilarDecisionModal();
@@ -12535,6 +12667,7 @@ function resetCurrentDraft({ clearOutput = true, status = "" } = {}) {
   window.clearTimeout(state.backgroundFtpLookupTimer);
   window.clearTimeout(state.backgroundFtpPreviewTimer);
   state.loadedEntryOriginal = null;
+  refreshEditing();
   state.lastAutoSearchKey = "";
   applyProductFieldSettings();
   renderSlots();
@@ -12662,6 +12795,12 @@ logoutButton.addEventListener("click", async () => {
   }
   state.navigationGuardBypass = true;
   personalPreferences.logout();
+  clearAccountResults();
+  try {
+    localStorage.setItem("picsyncra-logout", String(Date.now()));
+  } catch {
+    // Visibility and account checks also work when storage is disabled.
+  }
   await fetch("/api/logout", {
     method: "POST",
     headers: {

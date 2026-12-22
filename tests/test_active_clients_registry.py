@@ -305,3 +305,21 @@ def test_close_seals_mutations_before_flushing(tmp_path, monkeypatch):
     assert {item["username"] for item in json.loads(path.read_text(encoding="utf-8"))} == {
         "alice"
     }
+
+
+def test_product_presence_per_tab(tmp_path):
+    registry = ActiveClientRegistry(tmp_path / "active.json", max_age_seconds=30)
+    try:
+        for tab in ("one", "two"):
+            assert not registry.editing("alice", tab, "BRAK-EAN", now=1)
+        assert not registry.editing("alice", "one", "P1", now=2)
+        assert registry.editing("alice", "two", "P1", now=3)
+        assert registry.editing("alice", "one", "P1", now=4)
+        assert not registry.editing("alice", "two", "P2", now=5)
+        assert not registry.editing("alice", "one", "P1", now=6)
+        assert registry.editing("bob", "three", "P1", now=7)
+        registry.remove("bob", "three", now=8)
+        assert not registry.editing("alice", "one", "P1", now=9)
+        assert not registry.editing("bob", "three", "P1", now=40)
+    finally:
+        registry.close()

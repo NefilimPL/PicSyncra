@@ -65,6 +65,8 @@
           <button id="activeUsersMoreButton" type="button" class="presence-more-button" aria-expanded="false" hidden>...</button>
           <div id="activeUsersPopover" class="active-users-popover" hidden></div>
         </div>
+        <button id="notificationBell" class="nav-button" type="button" aria-label="Powiadomienia" popovertarget="notificationPanel" hidden>🔔</button>
+        <section id="notificationPanel" popover aria-label="Wyniki zadań"></section>
         <button id="webImagesButton" type="button" class="nav-button">Zdjecia WWW</button>
         <button type="button" class="nav-button" data-modal="history">Historia</button>
         <button type="button" class="nav-button admin-only" data-modal="logs" hidden>Logi</button>
@@ -168,6 +170,7 @@
             <button id="submitButton" type="submit" title="Pobiera brakujace zdjecia z FTP i uzupelnia lokalne pliki.">Synchronizuj</button>
             <button id="clearButton" type="button" class="secondary-button">Wyczysc dane</button>
             <span id="productWarnings" role="status" hidden></span>
+            <strong id="editingNotice" role="status" hidden></strong>
             <span id="formStatus" role="status"></span>
           </div>
         </form>
@@ -870,7 +873,7 @@
     <script src="/static/latest-request.js?v=20260727-product-query1"></script>
     <script src="/static/autocomplete.js?v=20260806-module-boundaries1"></script>
     <script src="/static/runtime-status.js?v=20260728-runtime-poll1"></script>
-    <script src="/static/process-jobs.js?v=20260806-module-boundaries1"></script>
+    <script src="/static/process-jobs.js?v=20261222-stage4"></script>
     <script src="/static/ocr-diagnostics.js?v=20260825-ocr-overlay-layout2"></script>
     <script src="/static/module-build-status.js?v=20260827-module-build-status1"></script>
     <script src="/static/installation-updates.js?v=20261005-module-updates1"></script>
