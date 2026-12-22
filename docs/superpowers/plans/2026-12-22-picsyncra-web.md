@@ -236,11 +236,11 @@
 
 **Pliki** — `static/index.html`, `+static/help.js`, `static/slot-ui.js`, `static/settings-ui.js`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_help.py`. Zwykły użytkownik znajduje instrukcję zapisu bez EAN. Pominięcie samouczka nie zmienia formularza ani slotów.
-- [ ] Uruchom `python -m pytest -q tests/test_web_help.py --tb=short` przed zmianą.
-- [ ] Dodaj pomoc po polsku, ukraińsku i angielsku, wyszukiwanie, dobrowolny samouczek oraz konfigurowalne przykłady i wskazówki dla slotów.
-- [ ] Powtórz testy. Przejdź instrukcje na koncie zwykłym i administratora z wyłączonymi modułami. Pomiń niedostępne elementy i sprawdź, że prezentacja nie zapisuje danych.
-- [ ] Zapisz wynik odbioru 7A i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_help.py`. Zwykły użytkownik znajduje instrukcję zapisu bez EAN. Pominięcie samouczka nie zmienia formularza ani slotów.
+- [x] Uruchom `python -m pytest -q tests/test_web_help.py --tb=short` przed zmianą.
+- [x] Dodaj pomoc po polsku, ukraińsku i angielsku, wyszukiwanie, dobrowolny samouczek oraz konfigurowalne przykłady i wskazówki dla slotów.
+- [x] Powtórz testy. Przejdź instrukcje na koncie zwykłym i administratora z wyłączonymi modułami. Pomiń niedostępne elementy i sprawdź, że prezentacja nie zapisuje danych.
+- [x] Zapisz wynik odbioru 7A i przygotuj osobną zmianę.
 
 ## Odbiór każdego wydania
 
@@ -252,3 +252,4 @@
 | Zadanie | Data i wersja | Wyniki testów i próby | Decyzja |
 |---|---|---|---|
 | 1A | — | — | Do rozpoczęcia |
+| 7A | 22.12.2026 · dev-etap7 | 5 testów pomocy. Zestaw WEB 306 zaliczonych, 46 podtestów, 1 pominięty (uprawnienia do dowiązań). Edge z atrapą API, operator i administrator, moduły włączone i wyłączone, odczyt ustawień z SQLite. | Do próby na stanowisku po połączeniu zmian ekranów |

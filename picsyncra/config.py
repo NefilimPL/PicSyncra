@@ -70,7 +70,7 @@ from .pimcore_config import (
     PIMCORE_SETTINGS_KEY,
     normalize_pimcore_settings,
 )
-from .slot_utils import normalize_slot_definitions, normalize_sql_column_map
+from .slot_utils import normalize_slot_definitions, normalize_slot_prefix, normalize_sql_column_map
 from .similar_product_files import normalize_similar_file_settings
 from .product_fields import normalize_product_fields
 from .ocr_settings import OCR_SETTINGS_KEY, normalize_ocr_settings
@@ -89,14 +89,32 @@ def available_display_time_zones() -> list[str]:
     return ["UTC", *sorted(zone for zone in zones if zone != "UTC")]
 
 
-def normalize_web_display_settings(value: object) -> dict[str, str]:
+def normalize_web_display_settings(value: object) -> dict[str, object]:
     """Return the supported global web display settings."""
 
     candidate = value.get("time_zone") if isinstance(value, dict) else None
     name = str(candidate or "UTC").strip()
-    return {
+    display: dict[str, object] = {
         "time_zone": name if name in available_display_time_zones() else "UTC"
     }
+    # This section is also returned to operators by /api/bootstrap.
+    help_settings = value.get("help") if isinstance(value, dict) else None
+    if isinstance(help_settings, dict):
+        slots = {}
+        raw_slots = help_settings.get("slots")
+        if isinstance(raw_slots, dict):
+            for prefix, guidance in raw_slots.items():
+                if not isinstance(prefix, str) or not isinstance(guidance, dict):
+                    continue
+                texts = {}
+                for key in ("hint", "example"):
+                    text = guidance.get(key)
+                    if isinstance(text, str) and text.strip():
+                        texts[key] = text.strip()[:240]
+                if texts and prefix.strip():
+                    slots[normalize_slot_prefix(prefix) or prefix.strip()] = texts
+        display["help"] = {"enabled": help_settings.get("enabled") is not False, "slots": slots}
+    return display
 
 
 def _active_sqlite_store():

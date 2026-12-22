@@ -1,0 +1,31 @@
+#helpDialog {
+  width: min(36rem, 94vw);
+  max-height: 90vh;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+}
+
+#helpDialog::backdrop { background: rgb(0 0 0 / 42%); }
+.help-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.help-row h2 { margin: 0 auto 0 0; }
+.help-row select { width: auto; }
+#helpSearch { margin-top: 12px; width: 100%; }
+#helpResults { max-height: 52vh; overflow: auto; overflow-wrap: anywhere; margin: 14px 0; }
+#helpResults section { border-left: 3px solid var(--accent); padding: 6px 12px; }
+#helpResults section + section { margin-top: 12px; }
+#helpResults h3 { margin: 0; font-size: 1rem; }
+#helpResults p { margin: 4px 0 0; line-height: 1.45; }
+.slot-help-fields { grid-column: 1 / -1; }
+.slot-help-fields summary { cursor: pointer; }
+.slot-meta .slot-help {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 2px 6px;
+  min-height: 24px;
+  font-size: 12px;
+}

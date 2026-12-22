@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PicSyncra Web</title>
     <link rel="stylesheet" href="/static/app.css?v=20261204-ocr-layout">
+    <link rel="stylesheet" href="/static/help.css?v=20261222-help">
   </head>
   <body class="app-screen">
     <header class="topbar">
@@ -68,6 +69,7 @@
         <button type="button" class="nav-button admin-only" data-modal="logs" hidden>Logi</button>
         <button type="button" class="nav-button" data-modal="lists">Listy</button>
         <button type="button" class="nav-button admin-only" data-modal="settings" hidden>Ustawienia</button>
+        <button id="helpButton" type="button" class="nav-button" hidden>Pomoc</button>
         <button id="themeToggleButton" type="button" class="nav-button">Ciemny</button>
       </nav>
       <button id="logoutButton" type="button" class="ghost-button">Wyloguj</button>
@@ -776,6 +778,25 @@
     <datalist id="colorsList"></datalist>
     <datalist id="extrasList"></datalist>
 
+    <dialog id="helpDialog" aria-labelledby="helpTitle">
+      <div class="help-row">
+        <h2 id="helpTitle">Pomoc</h2>
+        <select id="helpLanguage" aria-label="Język / Мова / Language">
+          <option value="pl">Polski</option>
+          <option value="uk">Українська</option>
+          <option value="en">English</option>
+        </select>
+        <button type="button" id="helpSkip" class="secondary-button"></button>
+      </div>
+      <input type="search" id="helpSearch" autofocus>
+      <div id="helpResults" aria-live="polite"></div>
+      <div class="help-row">
+        <button type="button" id="helpStart"></button>
+        <button type="button" id="helpBack" class="secondary-button" hidden></button>
+        <button type="button" id="helpNext" hidden></button>
+      </div>
+    </dialog>
+
     <template id="slotTemplate">
       <article class="slot-card">
         <div class="slot-preview">
@@ -802,8 +823,9 @@
     <script src="/static/module-build-status.js?v=20260827-module-build-status1"></script>
     <script src="/static/installation-updates.js?v=20261005-module-updates1"></script>
     <script src="/static/module-updates-panel.js?v=20261012-module-authorization1"></script>
-    <script src="/static/slot-ui.js?v=20261221-similar-enabled-slots"></script>
-    <script src="/static/settings-ui.js?v=20261204-slot-ocr"></script>
+    <script src="/static/help.js?v=20261222-help"></script>
+    <script src="/static/slot-ui.js?v=20261222-help"></script>
+    <script src="/static/settings-ui.js?v=20261222-help"></script>
     <script src="/static/ocr-tester-ui.js?v=20261204-slot-ocr"></script>
     <script src="/static/app.js?v=20261221-similar-ean"></script>
   </body>

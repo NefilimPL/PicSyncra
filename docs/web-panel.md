@@ -22,6 +22,14 @@ Panel pozwala użytkownikom w przeglądarce:
 
 Logowanie jest domyślnie włączone. Pierwsze konto to `admin` / `admin`. Hasło należy zmienić w **Ustawienia -> Użytkownicy** przed używaniem panelu poza zaufanym testem.
 
+## Pomoc i samouczek
+
+Na górnym pasku wybierz **Pomoc**. Możesz przełączyć język na polski, ukraiński lub angielski. Wpisz np. `bez EAN`, aby znaleźć instrukcję zapisu lokalnego. Treść uwzględnia ustawienia pola EAN, dostępność Pimcore i PODOBNE oraz rolę użytkownika.
+
+**Rozpocznij samouczek** otwiera instrukcję krok po kroku. Możesz ją zakończyć przyciskiem **Pomiń** w dowolnym momencie. Samouczek nie zmienia formularza, nie przypisuje zdjęć i nie uruchamia zapisu.
+
+Administrator w **Ustawienia → Sloty** może wyłączyć **Pomoc i samouczek** dla całego panelu. W sekcji **Wskazówka i przykład** przy danym slocie może też dodać dwa teksty po maksymalnie 240 znaków. Są widoczne dla wszystkich użytkowników w oryginalnym języku. Kliknij wskazówkę na karcie slotu, aby otworzyć pełną treść. Po zapisaniu ustawień pozostali użytkownicy zobaczą zmiany po odświeżeniu panelu. Wyłączenie pomocy zachowuje wpisane teksty.
+
 ## Instalacja zależności
 
 ```powershell

@@ -1063,6 +1063,7 @@ function createSlotNode(slot) {
     node.classList.toggle("similar-searching", searching);
 
     title.textContent = `${slot.prefix} - ${slot.label}`;
+    window.panelHelp?.addSlotHint(meta, slot);
     detail.textContent = selectedFile ? fileLabel(selectedFile) : slotStatusText(loadedPhoto, slot.prefix);
     input.name = `slot_${slot.prefix}`;
     input.multiple = true;
@@ -1304,6 +1305,7 @@ function renderSlotsExceptPendingUserEdits(prefixes = null) {
 function renderSlots(slots = state.slots) {
   slotGrid.textContent = "";
   state.slots = slots;
+  window.panelHelp?.refresh();
   slotCount.textContent = `${slots.length} pol`;
 
   for (const slot of slots) {

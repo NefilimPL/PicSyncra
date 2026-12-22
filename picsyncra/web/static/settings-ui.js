@@ -952,6 +952,17 @@ function renderSettingsSlots() {
       similarOption,
       remove
     );
+    const guidance = state.settings.web_display?.help?.slots?.[slot.prefix];
+    const helpFields = document.createElement("details");
+    helpFields.className = "slot-help-fields";
+    const summary = document.createElement("summary");
+    summary.textContent = "Wskazówka i przykład";
+    helpFields.append(summary,
+      inputField("slot_hint", "Wskazówka", guidance?.hint),
+      inputField("slot_example", "Przykład", guidance?.example)
+    );
+    helpFields.querySelectorAll("input").forEach((input) => { input.maxLength = 240; });
+    row.appendChild(helpFields);
     list.appendChild(row);
   };
   for (const slot of state.settings.slots || []) {
@@ -976,7 +987,10 @@ function renderSettingsSlots() {
     });
   });
   form.append(
-    settingsFieldGroup("Lista slotow", note, similarEnabledRow, list, actionRow(addButton, detectSqlColumnsButton()))
+    settingsFieldGroup("Lista slotow", note, similarEnabledRow,
+      checkField("help_enabled", "Pomoc i samouczek", state.settings.web_display?.help?.enabled !== false,
+        "Wskazówki i przykłady są wspólne dla wszystkich użytkowników i języków."),
+      list, actionRow(addButton, detectSqlColumnsButton()))
   );
   settingsSaveButton(form, (data) => {
     const slotRows = [...form.querySelectorAll(".slot-settings-row")];
@@ -997,6 +1011,15 @@ function renderSettingsSlots() {
     });
     return {
       slots,
+      web_display: {
+        help: {
+          enabled: data.has("help_enabled"),
+          slots: Object.fromEntries(slotRows.map((row, i) => [slots[i].prefix.trim(), {
+            hint: row.querySelector('[name="slot_hint"]').value,
+            example: row.querySelector('[name="slot_example"]').value,
+          }])),
+        },
+      },
       "similar_file_detection": {
         enabled: data.has("similar_files_enabled"),
         slot_prefixes: selectedSimilarSlotPrefixes(slotRows),
