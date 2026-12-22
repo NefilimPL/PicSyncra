@@ -54,5 +54,27 @@
     }
   }
 
+  global.PicSyncra.retryActions = function (row, item, action, request, refresh) {
+    for (const stage of item.stages || []) {
+      const url = "/api/process-jobs/" + encodeURIComponent(item.job_id) + "/retry/" + stage;
+      const label = stage.toUpperCase();
+      action(row, "Sprawdź " + label, async (button) => {
+        let result;
+        try {
+          result = await request(url + "?check=true", {method: "POST"});
+        } catch (error) {
+          button.textContent = error.message || "Nie można potwierdzić stanu";
+          return;
+        }
+        button.remove();
+        if (!result.count) return refresh();
+        action(row, "Ponów " + label + " (" + result.count + ")", async () => {
+          await request(url, {method: "POST"});
+          await refresh();
+        });
+      });
+    }
+  };
+
   global.PicSyncra.ProcessJobsController = ProcessJobsController;
 })(window);

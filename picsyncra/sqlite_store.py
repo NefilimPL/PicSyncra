@@ -1526,6 +1526,14 @@ class SqliteStore:
                     event_id TEXT NOT NULL UNIQUE
                 );
 
+                CREATE TABLE IF NOT EXISTS web_process_retries (
+                    owner_id TEXT NOT NULL,
+                    job_id TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    manifest TEXT NOT NULL,
+                    retry_id TEXT,
+                    PRIMARY KEY(owner_id, job_id, stage)
+                );
                 CREATE TABLE IF NOT EXISTS web_notifications (
                     owner_id TEXT NOT NULL,
                     job_id TEXT NOT NULL,

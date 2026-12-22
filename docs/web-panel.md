@@ -172,3 +172,11 @@ W ustawieniach bezpieczeństwa administrator wybiera tryb wyłączony (domyślny
 ## Powiadomienia o zadaniach
 
 Dzwonek pokazuje do 50 wyników bieżącego konta, najpierw nieprzeczytane. Błędy jednego zadania są zgrupowane. Kliknij ID produktu, by go wczytać, lub wybierz „Oznacz jako przeczytane”. Stan odczytu pozostaje po ponownym logowaniu. Administrator może wyłączyć gromadzenie i wyświetlanie nowych wyników w ustawieniach bezpieczeństwa. Zapisane wyniki pozostają w bazie.
+
+## Ponawianie z powiadomień
+
+Wybierz „Sprawdź FTP” lub „Sprawdź SQL”. Po weryfikacji możesz ponowić konkretny etap. Dzwonek pokaże wynik. Administrator może wyłączyć tę funkcję w ustawieniach bezpieczeństwa.
+
+- FTP sprawdza aktualny katalog na serwerze. Wysyła tylko brakujące pliki bez potwierdzonego sukcesu. Istniejące pliki, w tym potencjalnie niepełne, wymagają sprawdzenia przez operatora. Błąd odczytu katalogu uniemożliwia ponowienie.
+- SQL można ponowić dla zdjęć, gdy błąd wystąpił przed pierwszą próbą zapisu. Panel nie powtarza usuwania ani poleceń o nieznanym wyniku.
+- Zmiana produktu, zdjęcia, konfiguracji celu lub uprawnień może uniemożliwić ponowienie. Dwukrotne zgłoszenie tego samego etapu wskazuje jedno zadanie.

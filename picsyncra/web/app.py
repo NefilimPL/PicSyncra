@@ -132,6 +132,7 @@ from ..workflow_utils import build_product_directory, parse_slot_filename, sanit
 from . import upload_staging
 from .active_clients import ActiveClientRegistry
 from .user_notifications import Notifications
+from .process_retry import RetryService, build_manifest, remote_names, transfer_version
 from .process_progress import ProcessProgressGate
 from .process_api import ProcessApiDependencies, build_process_router
 from .process_models import (
@@ -332,6 +333,9 @@ class _ProcessQueueReference:
     @property
     def limits(self) -> Any:
         return _PROCESS_QUEUE.limits
+
+    def submit(self, reservation, job_id, run):
+        return _PROCESS_QUEUE.submit(reservation, job_id, run)
 
     def reserve(self, cache_scope: str) -> QueueReservation:
         return _PROCESS_QUEUE.reserve(cache_scope)
@@ -2144,6 +2148,10 @@ def _sync_result_to_ftp(
                     "provider_error": error,
                 }
             )
+    for filename, outcome in payload.get("upload_outcomes", {}).items():
+        slot = _transfer_slot(filename)
+        if slot in slot_results:
+            slot_results[slot]["upload_status"] = outcome
     for item in slot_results.values():
         item["elapsed_ms"] = elapsed_ms
     payload["slot_results"] = [slot_results[key] for key in sorted(slot_results)]
@@ -2349,6 +2357,7 @@ def _sync_result_to_sql(
             except Exception:
                 pass
         payload["rolled_back"] = rollback_succeeded
+        payload["before_write"] = not attempted_slots and not requested_clears
         for slot, item in slot_results.items():
             was_successful = item["status"] in {"updated", "cleared"}
             item.update(
@@ -3611,11 +3620,16 @@ def _process_upload_snapshot(
                 explicit_prefixes=explicit_slot_prefixes,
             )
         )
+        retry_sources = [item.path for item in result.saved_files]
+        ftp_version = transfer_version(retry_sources, config.CONFIG, "ftp")
+        sql_version = transfer_version(retry_sources, config.CONFIG, "sql")
         ftp_result = _sync_result_to_ftp(
             result,
             ftp_delete_candidates,
             skip_upload_prefixes=skip_upload_prefixes,
         )
+        if ftp_result.get("error"):
+            ftp_result["input_version"] = ftp_version
         timings.append(
             _timing_item(
                 "ftp",
@@ -3664,6 +3678,8 @@ def _process_upload_snapshot(
                 if item.get("sql") or item.get("ftp_filename") or item.get("local_path")
             },
         )
+        if sql_result.get("error"):
+            sql_result["input_version"] = sql_version
         timings.append(
             _timing_item(
                 "sql",
@@ -4066,7 +4082,16 @@ def _persist_process_job_snapshot(
         _persist_process_job(job)
     if forget and job.get("owner_id") and _security_settings()["web_notifications"]:
         try:
-            Notifications(observability_store()).record(job)
+            manifest = {}
+            result = job.get("result") or {}
+            if _security_settings()["web_retry"] and result.get("saved_files"):
+                product = dict(job.get("entry") or {})
+                product["product_id"] = (result.get("entry") or {}).get("product_id") or product.get("product_id")
+                try:
+                    manifest = build_manifest(product, result, config.CONFIG)
+                except (OSError, ValueError, KeyError) as exc:
+                    log_error(f"Brak źródła ponowienia {job_id}: {exc}")
+            Notifications(observability_store()).record(job, manifest)
         except Exception as exc:
             log_error(f"Nie zapisano powiadomienia {job_id}: {exc}")
     if forget:
@@ -7949,10 +7974,27 @@ def create_app() -> FastAPI:
             )
         return {"mode": mode, "concurrent": concurrent, "changed": changed}
 
+    def retry_allowed(owner):
+        user = find_user_by_id(owner)
+        security = _security_settings()
+        return (user and user.get("enabled") and not user.get("locked")
+                and security["web_retry"] and security["web_notifications"])
+
+    def retry_service(request: Request):
+        owner = notification_owner(request)
+        return owner, RetryService(
+            Notifications(observability_store()), lambda: config.CONFIG,
+            lambda pid: find_entry_by_identity(product_id=pid), retry_allowed,
+            lambda: settings.l, remote_names,
+            lambda cfg, folder, names: sync_remote_files(cfg, folder, names, [], set()),
+            _sync_result_to_sql,
+        )
+
     process_router = build_process_router(
         ProcessApiDependencies(
             current_user=lambda request: _require_user(request),
             queue=_PROCESS_QUEUE_REFERENCE,
+            retry_service=retry_service,
             stage_form=_stage_process_form,
             cache_scope=_user_cache_scope,
             job_store=_queue_process_job,

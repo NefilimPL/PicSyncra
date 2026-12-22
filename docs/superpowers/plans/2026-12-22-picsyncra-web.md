@@ -166,11 +166,11 @@
 
 **Pliki** — `process_api.py`, `process_queue.py`, `process_progress.py`, `static/process-jobs.js`, `user_notifications.py`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_process_api.py`. Po błędzie jednego pliku ponowienie nie wysyła ponownie udanych plików. Podwójne kliknięcie tworzy jedno zadanie.
-- [ ] Uruchom `python -m pytest -q tests/test_web_process_api.py --tb=short` przed zmianą.
-- [ ] Zapisuj wynik etapów i wersję wejścia. Dodaj akcję Ponów tylko przy potwierdzonym niepowodzeniu i niezmienionym źródle. Sprawdź właściciela i aktualne uprawnienia.
-- [ ] Powtórz testy. Zasymuluj zerwanie połączenia po wysłaniu, zmianę produktu i wygasły plik. Przy nieznanym skutku sprawdź stan docelowy przed ponowieniem. Pokaż wynik w powiadomieniach.
-- [ ] Zapisz wynik odbioru 4C i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_process_api.py`. Po błędzie jednego pliku ponowienie nie wysyła ponownie udanych plików. Podwójne kliknięcie tworzy jedno zadanie.
+- [x] Uruchom `python -m pytest -q tests/test_web_process_api.py --tb=short` przed zmianą.
+- [x] Zapisuj wynik etapów i wersję wejścia. Dodaj akcję Ponów tylko przy potwierdzonym niepowodzeniu i niezmienionym źródle. Sprawdź właściciela i aktualne uprawnienia.
+- [x] Powtórz testy. Zasymuluj zerwanie połączenia po wysłaniu, zmianę produktu i wygasły plik. Przy nieznanym skutku sprawdź stan docelowy przed ponowieniem. Pokaż wynik w powiadomieniach.
+- [x] Zapisz wynik odbioru 4C i przygotuj osobną zmianę.
 
 ### 5A. Wersje robocze
 
@@ -242,6 +242,13 @@
 - [ ] Powtórz testy. Przejdź instrukcje na koncie zwykłym i administratora z wyłączonymi modułami. Pomiń niedostępne elementy i sprawdź, że prezentacja nie zapisuje danych.
 - [ ] Zapisz wynik odbioru 7A i przygotuj osobną zmianę.
 
+## Próby etapu 4
+
+- [x] Zestaw odbiorowy oraz testy rejestru, wyników, ponawiania, kolejki, FTP, konfiguracji i SQLite.
+- [x] Chrome z atrapami API. Enter w nazwie i kolorze, przeciąganie między slotami, PODOBNE, zgłoszenie formularza bez EAN i nieaktywna edycja PIM bez EAN.
+- [x] Zmiana konta, odczyt, restart magazynu, wyłączanie funkcji i odmowa ponowienia po zmianie uprawnień.
+- [ ] Próba stanowiskowa z operatorem i administratorem przed udostępnieniem zespołowi.
+
 ## Odbiór każdego wydania
 
 - [ ] Uruchom `python -m pytest -q tests/test_web_ui_integrity.py tests/test_web_app_files.py tests/test_web_smoke_ci.py tests/test_web_workflow.py tests/test_web_draft_validation.py --tb=short` oraz testy zadań wydania.
@@ -254,3 +261,4 @@
 | 1A | — | — | Do rozpoczęcia |
 | 4A | 2026-12-22 dev-etap4 | 12 testów rejestru, 17 regresji, Chrome z atrapą API | Do próby stanowiskowej |
 | 4B | 2026-12-22 dev-etap4 | 2 testy SQLite i Chrome z atrapą API, odczyt i zmiana konta | Do próby stanowiskowej |
+| 4C | 2026-12-22 dev-etap4 | Łącznie 477 testów i 46 podtestów, 1 pominięty (symlink Windows). Chrome z atrapami API | Do próby stanowiskowej |

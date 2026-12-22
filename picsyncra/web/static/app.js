@@ -3460,7 +3460,7 @@ function notificationAction(row, title, action) {
   button.addEventListener("click", async () => {
     button.disabled = true;
     try {
-      await action();
+      await action(button);
     } catch {
       button.textContent = "Nie udało się. Spróbuj ponownie";
     } finally {
@@ -3486,7 +3486,7 @@ async function refreshInbox() {
     for (const item of data.items) {
       const row = document.createElement("article");
       const message = document.createElement(item.read ? "div" : "strong");
-      message.textContent = new Date(item.created * 1000).toLocaleString("pl-PL") + " · " + item.message;
+      message.textContent = formatPanelTimestamp(item.created, { epochUnit: "seconds" }) + " · " + item.message;
       row.append(message);
       if (item.product_id) notificationAction(row, "Otwórz " + item.product_id, async () => {
         const result = await requestJson("/api/entries/search?product_id=" + encodeURIComponent(item.product_id));
@@ -3501,6 +3501,9 @@ async function refreshInbox() {
         await requestJson("/api/me/notifications/" + encodeURIComponent(item.job_id) + "/read", {method: "POST"});
         await refreshInbox();
       });
+      if (state.security.web_retry !== false) {
+        PicSyncra.retryActions(row, item, notificationAction, requestJson, refreshInbox);
+      }
       inbox.append(row);
     }
   } catch {
@@ -6827,7 +6830,7 @@ async function refreshEditing() {
 function fillForm(entry, options = {}) {
   state.suppressAutoSearch = true;
   state.loadedEntryOriginal = { ...entry };
-  refreshEditing();
+  if (state.security?.editing_mode || state.editingActive) refreshEditing();
   state.slotFits.clear();
   state.deletedSlots.clear();
   state.slotSources.clear();

@@ -288,6 +288,7 @@ function renderSettingsSecurity() {
         Boolean(security.antivirus_scan_uploads),
         "Dotyczy tylko plikow wysylanych przez panel lub rozszerzenie; pliki juz lokalne i pobrane z FTP nie sa ponownie skanowane."
       ),
+      checkField("web_retry", "Ponawianie z powiadomień", security.web_retry !== false),
       checkField("web_notifications", "Powiadomienia o wynikach zadań", security.web_notifications !== false),
       selectField("editing_mode", "Równoczesna edycja produktu", security.editing_mode || "off",
         [["off", "Wyłączona"], ["info", "Informacja"], ["warning", "Ostrzeżenie"]]),
@@ -308,6 +309,7 @@ function renderSettingsSecurity() {
       blocked_upload_extensions: data.get("blocked_upload_extensions"),
       block_executable_uploads: data.has("block_executable_uploads"),
       antivirus_scan_uploads: data.has("antivirus_scan_uploads"),
+      web_retry: data.has("web_retry"),
       web_notifications: data.has("web_notifications"),
       editing_mode: data.get("editing_mode"),
       show_active_web_users: data.has("show_active_web_users"),
