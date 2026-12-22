@@ -3442,7 +3442,83 @@ function processJobIsActive(job = {}) {
   return ["queued", "running"].includes(job.status || "");
 }
 
+const bell = document.querySelector("#notificationBell");
+const inbox = document.querySelector("#notificationPanel");
+let inboxGeneration = 0;
+
+function clearInbox() {
+  inboxGeneration++;
+  bell.hidden = true;
+  inbox.hidePopover?.();
+  inbox.replaceChildren();
+}
+
+function notificationAction(row, title, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = title;
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      await action();
+    } catch {
+      button.textContent = "Nie udało się. Spróbuj ponownie";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  row.append(button);
+}
+
+async function refreshInbox() {
+  const owner = state.currentUser?.id;
+  if (!owner || state.security.web_notifications === false) return clearInbox();
+  const generation = ++inboxGeneration;
+  try {
+    const data = await requestJson("/api/me/notifications", { cache: "no-store" });
+    if (generation !== inboxGeneration) return;
+    if (data.owner_id !== owner || state.currentUser?.id !== owner) return clearInbox();
+    const unread = data.items.filter(item => !item.read).length;
+    bell.hidden = false;
+    bell.textContent = unread ? `🔔 ${unread}` : "🔔";
+    bell.setAttribute("aria-label", `Powiadomienia, nieprzeczytane ${unread}`);
+    inbox.textContent = data.items.length ? "Wyniki zadań" : "Brak powiadomień";
+    for (const item of data.items) {
+      const row = document.createElement("article");
+      const message = document.createElement(item.read ? "div" : "strong");
+      message.textContent = new Date(item.created * 1000).toLocaleString("pl-PL") + " · " + item.message;
+      row.append(message);
+      if (item.product_id) notificationAction(row, "Otwórz " + item.product_id, async () => {
+        const result = await requestJson("/api/entries/search?product_id=" + encodeURIComponent(item.product_id));
+        const entry = result.entries.find(e => e.product_id === item.product_id);
+        if (!entry) throw new Error();
+        if (row.isConnected && confirmPageExit()) {
+          inbox.hidePopover();
+          fillForm(entry, { loadPhotos: true });
+        }
+      });
+      if (!item.read) notificationAction(row, "Oznacz jako przeczytane", async () => {
+        await requestJson("/api/me/notifications/" + encodeURIComponent(item.job_id) + "/read", {method: "POST"});
+        await refreshInbox();
+      });
+      inbox.append(row);
+    }
+  } catch {
+    if (generation === inboxGeneration) clearInbox();
+  }
+}
+
+window.addEventListener("pagehide", clearInbox);
+window.addEventListener("focus", refreshInbox);
+window.setInterval(() => {
+  if (!document.hidden && !inbox.matches(":popover-open")) refreshInbox();
+}, 30000);
+
 function processJobProblemMessages(job = {}) {
+  if (state.security?.web_notifications !== false) {
+    if (job.status === "failed") return ["Nie udało się zakończyć zadania."];
+    return job.warning_messages?.length ? ["Sprawdź wynik zadania w powiadomieniach."] : [];
+  }
   if (job.status === "failed") {
     return [job.error || "Zadanie nie powiodlo sie."];
   }
@@ -3692,6 +3768,7 @@ function updateProcessJobFromPayload(job = {}) {
       updateRuntimeMetrics();
     }
   }
+  refreshInbox();
   const messages = processJobProblemMessages(merged);
   if (messages.length) {
     showProcessJobAlert(merged);
@@ -3714,7 +3791,7 @@ async function loadRecentProcessJobs() {
   for (const job of payload.jobs || []) {
     if (processJobIsActive(job)) {
       trackProcessJob(job);
-    } else if (processJobProblemMessages(job).length) {
+    } else if (state.security.web_notifications === false && processJobProblemMessages(job).length) {
       updateProcessJobFromPayload(job);
     }
   }
@@ -6839,6 +6916,7 @@ async function loadBootstrap(options = {}) {
   updateAdminUi();
   applyTimingDetailsVisibility();
   pollLogStatus().catch(() => {});
+  refreshInbox();
   loadRecentProcessJobs().catch(() => {});
   refreshGithubStatus().catch(() => {});
   state.lists = payload.lists || {};
@@ -12628,6 +12706,7 @@ logoutButton.addEventListener("click", async () => {
     return;
   }
   state.navigationGuardBypass = true;
+  clearInbox();
   await fetch("/api/logout", {
     method: "POST",
     headers: {

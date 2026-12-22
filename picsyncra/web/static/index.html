@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PicSyncra Web</title>
-    <link rel="stylesheet" href="/static/app.css?v=20261204-ocr-layout">
+    <link rel="stylesheet" href="/static/app.css?v=20261222-stage4">
   </head>
   <body class="app-screen">
     <header class="topbar">
@@ -63,6 +63,8 @@
           <button id="activeUsersMoreButton" type="button" class="presence-more-button" aria-expanded="false" hidden>...</button>
           <div id="activeUsersPopover" class="active-users-popover" hidden></div>
         </div>
+        <button id="notificationBell" class="nav-button" type="button" aria-label="Powiadomienia" popovertarget="notificationPanel" hidden>🔔</button>
+        <section id="notificationPanel" popover aria-label="Wyniki zadań"></section>
         <button id="webImagesButton" type="button" class="nav-button">Zdjecia WWW</button>
         <button type="button" class="nav-button" data-modal="history">Historia</button>
         <button type="button" class="nav-button admin-only" data-modal="logs" hidden>Logi</button>

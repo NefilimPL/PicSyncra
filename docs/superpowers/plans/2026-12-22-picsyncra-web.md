@@ -156,11 +156,11 @@
 
 **Pliki** — `process_queue.py`, `process_api.py`, `+user_notifications.py`, `app.py`, `static/app.js`, `static/index.html`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_user_notifications.py`. Błąd po zamknięciu karty jest widoczny po restarcie i logowaniu tylko dla właściciela zadania. Ponowne odebranie wyniku nie powiela wpisu.
-- [ ] Uruchom `python -m pytest -q tests/test_web_user_notifications.py --tb=short` przed zmianą.
-- [ ] Zapisuj wynik po stronie serwera w SQLite według konta, zadania i etapu. Dodaj `GET /api/me/notifications` i oznaczenie odczytu. Wyświetl krótki komunikat, dzwonek i odnośnik do produktu.
-- [ ] Powtórz testy. Sprawdź grupowanie awarii, zachowanie po odczycie i brak technicznych szczegółów w treści użytkownika. Pozostaw e-maile i logi administratora.
-- [ ] Zapisz wynik odbioru 4B i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_user_notifications.py`. Błąd po zamknięciu karty jest widoczny po restarcie i logowaniu tylko dla właściciela zadania. Ponowne odebranie wyniku nie powiela wpisu.
+- [x] Uruchom `python -m pytest -q tests/test_web_user_notifications.py --tb=short` przed zmianą.
+- [x] Zapisuj wynik po stronie serwera w SQLite według konta, zadania i etapu. Dodaj `GET /api/me/notifications` i oznaczenie odczytu. Wyświetl krótki komunikat, dzwonek i odnośnik do produktu.
+- [x] Powtórz testy. Sprawdź grupowanie awarii, zachowanie po odczycie i brak technicznych szczegółów w treści użytkownika. Pozostaw e-maile i logi administratora.
+- [x] Zapisz wynik odbioru 4B i przygotuj osobną zmianę.
 
 ### 4C. Ponawianie błędnych etapów
 
@@ -253,3 +253,4 @@
 |---|---|---|---|
 | 1A | — | — | Do rozpoczęcia |
 | 4A | 2026-12-22 dev-etap4 | 12 testów rejestru, 17 regresji, Chrome z atrapą API | Do próby stanowiskowej |
+| 4B | 2026-12-22 dev-etap4 | 2 testy SQLite i Chrome z atrapą API, odczyt i zmiana konta | Do próby stanowiskowej |

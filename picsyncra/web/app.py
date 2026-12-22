@@ -131,6 +131,7 @@ from ..sqlite_maintenance import repair_sqlite_database
 from ..workflow_utils import build_product_directory, parse_slot_filename, sanitize_path_segment
 from . import upload_staging
 from .active_clients import ActiveClientRegistry
+from .user_notifications import Notifications
 from .process_progress import ProcessProgressGate
 from .process_api import ProcessApiDependencies, build_process_router
 from .process_models import (
@@ -4063,6 +4064,11 @@ def _persist_process_job_snapshot(
         force=force,
     ):
         _persist_process_job(job)
+    if forget and job.get("owner_id") and _security_settings()["web_notifications"]:
+        try:
+            Notifications(observability_store()).record(job)
+        except Exception as exc:
+            log_error(f"Nie zapisano powiadomienia {job_id}: {exc}")
     if forget:
         _PROCESS_PROGRESS_GATE.forget(job_id)
 
@@ -4285,6 +4291,7 @@ def _restore_pending_process_jobs() -> None:
             reservation = _PROCESS_QUEUE.reserve(saved['cache_scope'], restoring=True)
             job = _new_process_job(username=saved['username'], cache_scope=saved['cache_scope'],
                                    form=saved['form'], status='queued')
+            job["owner_id"] = saved.get("owner_id", "")
             job.update({key: saved[key] for key in ('id', 'created_at', 'created_time')})
             with _PROCESS_JOBS_LOCK:
                 _PROCESS_JOBS[job['id']] = job
@@ -4307,6 +4314,7 @@ def _queue_process_job(
     job = _new_process_job(
         username=username, cache_scope=cache_scope, form=form, status="queued"
     )
+    job["owner_id"] = (find_user(username) or {}).get("id", "")
     job_id = str(job["id"])
     from .process_pending import save_pending, mark_state
     # This write is required for acceptance, unlike optional job telemetry.
@@ -7905,6 +7913,24 @@ def create_app() -> FastAPI:
     def process_job_snapshot(job_id: str) -> Dict[str, Any]:
         with _PROCESS_JOBS_LOCK:
             return dict(_PROCESS_JOBS.get(job_id) or {})
+
+    def notification_owner(request: Request) -> str:
+        user = _current_user_payload(request)
+        if not user.get("id") or not user.get("enabled") or not _security_settings()["web_notifications"]:
+            raise HTTPException(status_code=403, detail="Powiadomienia są niedostępne.")
+        return str(user["id"])
+
+    @app.get("/api/me/notifications")
+    def notifications(request: Request) -> JSONResponse:
+        owner = notification_owner(request)
+        items = Notifications(observability_store()).list(owner)
+        return JSONResponse({"owner_id": owner, "items": items}, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/me/notifications/{job_id}/read")
+    def read_notification(request: Request, job_id: str):
+        owner = notification_owner(request)
+        Notifications(observability_store()).read(owner, job_id)
+        return {"ok": True}
 
     @app.post("/api/me/editing")
     def editing(request: Request, original: dict[str, Any]) -> dict[str, Any]:

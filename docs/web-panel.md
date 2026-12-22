@@ -168,3 +168,7 @@ Panel jest przeznaczony do zaufanej sieci LAN albo VPN. Nie wystawiaj tego panel
 ## Równoczesna edycja
 
 W ustawieniach bezpieczeństwa administrator wybiera tryb wyłączony (domyślny), informację lub ostrzeżenie. Panel porównuje pola zapisanego produktu z wczytanym wpisem oraz wykrywa inne karty z tym samym ID. Sprawdza je co 20 sekund i przed wysłaniem. Zamknięcie karty lub zmiana produktu zwalnia obecność. Po utracie sieci wygasa ona po trzech minutach. Komunikat nie blokuje zapisu i nie wykrywa zmian samej zawartości zdjęć.
+
+## Powiadomienia o zadaniach
+
+Dzwonek pokazuje do 50 wyników bieżącego konta, najpierw nieprzeczytane. Błędy jednego zadania są zgrupowane. Kliknij ID produktu, by go wczytać, lub wybierz „Oznacz jako przeczytane”. Stan odczytu pozostaje po ponownym logowaniu. Administrator może wyłączyć gromadzenie i wyświetlanie nowych wyników w ustawieniach bezpieczeństwa. Zapisane wyniki pozostają w bazie.
