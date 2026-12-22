@@ -164,3 +164,7 @@ Panel jest przeznaczony do zaufanej sieci LAN albo VPN. Nie wystawiaj tego panel
 <img width="1272" height="307" alt="Panel webowy" src="https://github.com/user-attachments/assets/24eabef8-57e5-431a-9945-52e14d0eb63b" />
 
 <img width="1249" height="362" alt="Panel webowy" src="https://github.com/user-attachments/assets/16118148-3323-4868-8038-75825fbfa1ca" />
+
+## Cofanie zmian w slotach WEB
+
+Kliknij ↶ w prawym dolnym rogu zdjęcia lub pustego slotu po usunięciu. Zamianę lub przeniesienie cofniesz jednym kliknięciem. Gdy przycisk jest nieaktywny, jego opis wskaże slot z nowszą zmianą. Historia znika po zmianie produktu, wyczyszczeniu formularza lub przyjęciu zadania przez kolejkę. Błąd zgłoszenia zachowuje historię. Administrator ustala limit w ustawieniach slotów (domyślnie 20 operacji na formularz, 0 wyłącza, maksymalnie 100).

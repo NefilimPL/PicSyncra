@@ -76,11 +76,11 @@
 
 **Pliki** — `static/app.js`, `static/slot-ui.js`, `+static/slot-undo.js`, `static/settings-ui.js`, `../config.py`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_slot_undo.py`. Po zamianie A↔B jedno cofnięcie przywraca oba zdjęcia. Późniejsze zakończenie wysyłki nie nadpisuje przywróconego stanu.
-- [ ] Uruchom `python -m pytest -q tests/test_web_slot_undo.py --tb=short` przed zmianą.
-- [ ] Rejestruj stan zmienianych slotów razem przed dodaniem, usunięciem, zastąpieniem, przeniesieniem i przyjęciem propozycji. Zachowaj referencje do plików. Przy zależnych operacjach pozwól cofnąć najpierw nowszą.
-- [ ] Powtórz testy. Dodaj konfigurowalną ikonę ↶ także w pustym slocie po usunięciu. Sprawdź limit historii, sprzątanie po udanym zapisie i zmianie produktu oraz zachowanie po błędzie zapisu.
-- [ ] Zapisz wynik odbioru 2A i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_slot_undo.py`. Po zamianie A↔B jedno cofnięcie przywraca oba zdjęcia. Późniejsze zakończenie wysyłki nie nadpisuje przywróconego stanu.
+- [x] Uruchom `python -m pytest -q tests/test_web_slot_undo.py --tb=short` przed zmianą.
+- [x] Rejestruj stan zmienianych slotów razem przed dodaniem, usunięciem, zastąpieniem, przeniesieniem i przyjęciem propozycji. Zachowaj referencje do plików. Przy zależnych operacjach pozwól cofnąć najpierw nowszą.
+- [x] Powtórz testy. Dodaj konfigurowalną ikonę ↶ także w pustym slocie po usunięciu. Sprawdź limit historii, sprzątanie po udanym zapisie i zmianie produktu oraz zachowanie po błędzie zapisu.
+- [x] Zapisz wynik odbioru 2A i przygotuj osobną zmianę.
 
 ### 2B. Wklejanie obrazu
 
@@ -252,3 +252,4 @@
 | Zadanie | Data i wersja | Wyniki testów i próby | Decyzja |
 |---|---|---|---|
 | 1A | — | — | Do rozpoczęcia |
+| 2A | 22.12.2026 dev-etap2 | Chrome, 2 testy. Zamiana, opóźniona wysyłka, limit, reset i błąd zgłoszenia | Do pilotażu |

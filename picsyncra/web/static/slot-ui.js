@@ -112,10 +112,15 @@ async function addSelectedWebImagesToSlots() {
       const image = selected[index];
       const prefix = prefixes[index];
       formStatus.textContent = `Pobieranie zdjecia ${index + 1}/${limit} do slotu ${prefix}...`;
+      const revision = slotRevision(prefix);
+      const request = state.photoLoadRequestId;
       const payload = await cachedWebImagePayload(image, prefix);
+      if (request !== state.photoLoadRequestId || revision !== slotRevision(prefix) || !isSlotFreeForNewFile(prefix)) continue;
       if (!payload.token) {
         throw new Error("Backend nie zwrocil tokenu cache dla zdjecia.");
       }
+      globalThis.slotUndo?.record(prefix);
+      bumpSlotRevision(prefix);
       state.files.set(prefix, webImageCacheItem(prefix, image, payload));
       await ensureSlotOcrCollection(prefix, state.files.get(prefix));
       state.webImageSelected.delete(state.webImages.indexOf(image));
@@ -629,6 +634,7 @@ function clearSlotAssignment(prefix, options = {}) {
 }
 
 function setSlotFile(prefix, file, options = {}) {
+  globalThis.slotUndo?.record(prefix);
   const validationError = uploadFileValidationError(file);
   const removedSlotToken = slotAssignmentToken(prefix);
   bumpSlotRevision(prefix);
@@ -719,6 +725,7 @@ function moveSlotContent(sourcePrefix, targetPrefix) {
     return;
   }
   recordOcrActivity();
+  globalThis.slotUndo?.record(sourcePrefix, targetPrefix);
   const target = getSlotAssignment(targetPrefix);
   if (target) {
     markSlotDeletion(targetPrefix, state.loadedPhotos.get(targetPrefix));
@@ -1121,6 +1128,7 @@ function createSlotNode(slot) {
     clearButton.addEventListener("click", (event) => {
       event.stopPropagation();
       const hadSavedPhoto = Boolean(state.loadedPhotos.get(slot.prefix));
+      globalThis.slotUndo?.record(slot.prefix);
       clearSlotAssignment(slot.prefix);
       formStatus.textContent = hadSavedPhoto
         ? `Oznaczono slot ${slot.prefix} do usuniecia przy zapisie.`
@@ -1209,6 +1217,7 @@ function createSlotNode(slot) {
             : slotStatusText(loadedPhoto, slot.prefix);
       }
     }
+    globalThis.slotUndo?.button(slot.prefix, controls);
     if (controls.childElementCount) {
       preview.appendChild(controls);
     }
@@ -1262,6 +1271,8 @@ function createSlotNode(slot) {
     input.addEventListener("change", () => {
       const files = fileListFromInput(input.files);
       if (!files.length) {
+        if (!state.files.has(slot.prefix)) return;
+        globalThis.slotUndo?.record(slot.prefix);
         bumpSlotRevision(slot.prefix);
         revokeFilePreviewUrl(slot.prefix);
         state.files.delete(slot.prefix);

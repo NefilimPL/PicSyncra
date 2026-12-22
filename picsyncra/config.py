@@ -89,12 +89,18 @@ def available_display_time_zones() -> list[str]:
     return ["UTC", *sorted(zone for zone in zones if zone != "UTC")]
 
 
-def normalize_web_display_settings(value: object) -> dict[str, str]:
+def normalize_web_display_settings(value: object) -> dict[str, str | int]:
     """Return the supported global web display settings."""
 
     candidate = value.get("time_zone") if isinstance(value, dict) else None
     name = str(candidate or "UTC").strip()
+    options = {}
+    if isinstance(value, dict):
+        limit = value.get("slot_undo_limit")
+        if type(limit) is int and 0 <= limit <= 100:
+            options["slot_undo_limit"] = limit
     return {
+        **options,
         "time_zone": name if name in available_display_time_zones() else "UTC"
     }
 
