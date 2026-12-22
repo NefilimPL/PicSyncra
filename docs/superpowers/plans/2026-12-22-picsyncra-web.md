@@ -106,41 +106,41 @@
 
 **Pliki** — `+photo_checks.py`, `upload_staging.py`, `static/slot-ui.js`, `static/settings-ui.js`, `../config.py`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_photo_quality.py`. Mały obraz wywołuje uwagę tylko dla slotu z ustawionym minimum. Akceptacja nie przechodzi na nowy plik.
-- [ ] Uruchom `python -m pytest -q tests/test_web_photo_quality.py --tb=short` przed zmianą.
-- [ ] Sprawdź wymiary, proporcje, format i rozmiar. Oddziel błędy odczytu od ostrzeżeń. Dodaj reguły per slot i komunikat jak przy PODOBNE z akceptacją. Opcjonalne rozmycie, marginesy, jasność i tło licz na miniaturze poza ścieżką zapisu.
-- [ ] Powtórz testy. Porównaj czas zapisu przy wyłączonej i opóźnionej analizie. Wynik przyjmuj tylko dla aktualnego pliku i slotu. Nie czekaj na OCR.
-- [ ] Zapisz wynik odbioru 3A i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_photo_quality.py`. Mały obraz wywołuje uwagę tylko dla slotu z ustawionym minimum. Akceptacja nie przechodzi na nowy plik.
+- [x] Uruchom `python -m pytest -q tests/test_web_photo_quality.py --tb=short` przed zmianą.
+- [x] Sprawdź wymiary, proporcje, format i rozmiar. Oddziel błędy odczytu od ostrzeżeń. Dodaj reguły per slot i komunikat jak przy PODOBNE z akceptacją. Opcjonalne rozmycie, marginesy, jasność i tło licz na miniaturze poza ścieżką zapisu.
+- [x] Powtórz testy. Porównaj czas zapisu przy wyłączonej i opóźnionej analizie. Wynik przyjmuj tylko dla aktualnego pliku i slotu. Nie czekaj na OCR.
+- [x] Zapisz wynik odbioru 3A i przygotuj osobną zmianę.
 
 ### 3B. Duplikaty zdjęć
 
 **Pliki** — `photo_checks.py`, `static/slot-ui.js`, `static/settings-ui.js`, `../config.py`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_photo_duplicates.py`. Identyczny obraz po zmianie nazwy jest wykrywany. Różne kolory tego samego modelu nie mogą być automatycznie odrzucane.
-- [ ] Uruchom `python -m pytest -q tests/test_web_photo_duplicates.py --tb=short` przed zmianą.
-- [ ] Najpierw porównuj identyczne pliki i znormalizowane piksele w obrębie produktu. Dodaj osobny przełącznik podobieństwa po kompresji i próg. Wskaż drugi slot, pozwól zostawić oba zdjęcia.
-- [ ] Powtórz testy. Sprawdź wyłączenie obliczeń. Na oznaczonym zestawie par policz fałszywe alarmy i przeoczenia. Zostaw podobieństwo wyłączone do oceny wyników.
-- [ ] Zapisz wynik odbioru 3B i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_photo_duplicates.py`. Identyczny obraz po zmianie nazwy jest wykrywany. Różne kolory tego samego modelu nie mogą być automatycznie odrzucane.
+- [x] Uruchom `python -m pytest -q tests/test_web_photo_duplicates.py --tb=short` przed zmianą.
+- [x] Najpierw porównuj identyczne pliki i znormalizowane piksele w obrębie produktu. Dodaj osobny przełącznik podobieństwa po kompresji i próg. Wskaż drugi slot, pozwól zostawić oba zdjęcia.
+- [x] Powtórz testy. Sprawdź wyłączenie obliczeń. Na oznaczonym zestawie par policz fałszywe alarmy i przeoczenia. Zostaw podobieństwo wyłączone do oceny wyników.
+- [x] Zapisz wynik odbioru 3B i przygotuj osobną zmianę.
 
 ### 3C. Zgodność danych
 
 **Pliki** — `../web_workflow.py`, `app.py`, `static/settings-ui.js`, `../config.py`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_workflow.py`. Pusty EAN pozwala na lokalny zapis przy opcjonalnym polu, a wysyłka do PIM wymaga EAN. Wyłączenie dodatkowych ostrzeżeń nie wyłącza walidacji integracji.
-- [ ] Uruchom `python -m pytest -q tests/test_web_workflow.py --tb=short` przed zmianą.
-- [ ] Zestaw istniejące reguły formularza, Pimcore i SQL. Uzupełnij brakujące ostrzeżenia o konflikcie EAN z innym wpisem, zmianie modelu lub koloru bez zmiany zdjęć i usunięciu ostatniego zdjęcia.
-- [ ] Powtórz testy. Dodaj administratorowi wyłączniki poszczególnych reguł. Sprawdź brak podwójnych komunikatów i brak zgadywania EAN z losowych nazw plików.
-- [ ] Zapisz wynik odbioru 3C i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_workflow.py`. Pusty EAN pozwala na lokalny zapis przy opcjonalnym polu, a wysyłka do PIM wymaga EAN. Wyłączenie dodatkowych ostrzeżeń nie wyłącza walidacji integracji.
+- [x] Uruchom `python -m pytest -q tests/test_web_workflow.py --tb=short` przed zmianą.
+- [x] Zestaw istniejące reguły formularza, Pimcore i SQL. Uzupełnij brakujące ostrzeżenia o konflikcie EAN z innym wpisem, zmianie modelu lub koloru bez zmiany zdjęć i usunięciu ostatniego zdjęcia.
+- [x] Powtórz testy. Dodaj administratorowi wyłączniki poszczególnych reguł. Sprawdź brak podwójnych komunikatów i brak zgadywania EAN z losowych nazw plików.
+- [x] Zapisz wynik odbioru 3C i przygotuj osobną zmianę.
 
 ### 3D. Warianty produktu
 
 **Pliki** — `../web_data.py`, `app.py`, `static/app.js`, `+static/variants.js`.
 
-- [ ] Dodaj przypadek testowy w `tests/test_web_variants.py`. Dwa warianty bez EAN zachowują osobne wiersze. Zmiana produktu z niezapisanymi danymi uruchamia istniejącą ochronę.
-- [ ] Uruchom `python -m pytest -q tests/test_web_variants.py --tb=short` przed zmianą.
-- [ ] Rozszerz dopasowanie powiązanych wpisów o widok wszystkich wariantów po `product_id`, z kolorem, EAN, miniaturą, liczbą zdjęć i znanymi stanami LOCAL/FTP/SQL.
-- [ ] Powtórz testy. Sprawdź otwarcie wariantu i brak masowych zapytań FTP przy otwarciu listy. Nieznany stan oznacz osobno od braku zdjęcia.
-- [ ] Zapisz wynik odbioru 3D i przygotuj osobną zmianę.
+- [x] Dodaj przypadek testowy w `tests/test_web_variants.py`. Dwa warianty bez EAN zachowują osobne wiersze. Zmiana produktu z niezapisanymi danymi uruchamia istniejącą ochronę.
+- [x] Uruchom `python -m pytest -q tests/test_web_variants.py --tb=short` przed zmianą.
+- [x] Rozszerz dopasowanie powiązanych wpisów o widok wszystkich wariantów po `product_id`, z kolorem, EAN, miniaturą, liczbą zdjęć i znanymi stanami LOCAL/FTP/SQL.
+- [x] Powtórz testy. Sprawdź otwarcie wariantu i brak masowych zapytań FTP przy otwarciu listy. Nieznany stan oznacz osobno od braku zdjęcia.
+- [x] Zapisz wynik odbioru 3D i przygotuj osobną zmianę.
 
 ### 4A. Równoczesna edycja
 
@@ -252,3 +252,11 @@
 | Zadanie | Data i wersja | Wyniki testów i próby | Decyzja |
 |---|---|---|---|
 | 1A | — | — | Do rozpoczęcia |
+| 3A | 22.12.2026 · dev-etap3 | Edge, podmiana pliku, spóźniony wynik, wygasły token, ustawienia po odczycie. Wysłanie do atrapy kolejki 1,9 ms bez analizy i 0,7 ms z opóźnieniem 1500 ms w pojedynczej próbie. | Do pilotażu |
+| 3B | 22.12.2026 · dev-etap3 | 10 syntetycznych par, 6 trafień, 4 prawidłowe rozróżnienia, 0 fałszywych alarmów i 0 przeoczeń przy 98%. Akceptacja obu slotów w Edge. | Podobieństwo wyłączone do oceny zdjęć firmowych |
+| 3C | 22.12.2026 · dev-etap3 | Sprawdzono opcjonalny EAN lokalny, walidator PIM, przełączniki i pojedynczy komunikat po zmianie modelu i koloru. | Do pilotażu |
+| 3D | 22.12.2026 · dev-etap3 | 35 osobnych ID bez EAN, bez odpytywania FTP i SQL, odróżnienie braku od nieznanego stanu, anulowanie i otwarcie wariantu. | Do pilotażu |
+
+Próba 3A–3D w Edge z atrapami objęła również Enter w nazwie i kolorze, upuszczenie pliku i PODOBNE. Pilotaż na rzeczywistym stanowisku z kontami administratora i operatora oraz restartem serwera pozostaje do wykonania przed udostępnieniem zespołowi.
+
+Weryfikacja etapu 3 objęła 379 zaliczonych testów i 1 pominięty z powodu uprawnień do dowiązań w Windows. Pełny przebieg repozytorium dał 2282 zaliczone, 3 pominięte i 4 błędy. Po potwierdzeniu, że zmieniły się wyłącznie trzy trasy etapu 3, zaktualizowano wzorzec API i powtórzono testy granic modułów (4 zaliczone). Oba testy pakowania chardet przeszły osobno. Test wyniku procesu OCR nadal nie otrzymał zdarzenia w limicie czasu.

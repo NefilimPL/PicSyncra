@@ -9,7 +9,7 @@ from picsyncra.web.app import app
 
 SERVICE_MODULES = tuple((Path(__file__).parents[1] / "picsyncra" / "services").glob("*.py"))
 DESKTOP_FTP_PREVIEW_MODULE = Path(__file__).parents[1] / "picsyncra" / "desktop_ftp_preview.py"
-ROUTE_SNAPSHOT_SHA256 = "e79bbd07982e87a509853e8daeecf770169ebb513f5f703b4cc1755deb14acde"
+ROUTE_SNAPSHOT_SHA256 = "d41dc253f5bdd6d8baba3c6dba5f9417a98060c805f606328d996931acdb91f2"
 WEB_STATIC_DIRECTORY = Path(__file__).parents[1] / "picsyncra" / "web" / "static"
 
 
@@ -53,6 +53,7 @@ def test_frontend_modules_load_before_the_app_composition_root() -> None:
         "/static/autocomplete.js",
         "/static/runtime-status.js",
         "/static/process-jobs.js",
+        "/static/variants.js",
         "/static/app.js",
     ]
 
