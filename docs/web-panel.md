@@ -164,3 +164,9 @@ Panel jest przeznaczony do zaufanej sieci LAN albo VPN. Nie wystawiaj tego panel
 <img width="1272" height="307" alt="Panel webowy" src="https://github.com/user-attachments/assets/24eabef8-57e5-431a-9945-52e14d0eb63b" />
 
 <img width="1249" height="362" alt="Panel webowy" src="https://github.com/user-attachments/assets/16118148-3323-4868-8038-75825fbfa1ca" />
+
+### Wersje robocze WEB
+
+Administrator włącza szkice w ustawieniach przetwarzania. Domyślne opóźnienie wynosi 3 s, czas przechowania 14 dni, a wspólny limit 2048 MiB. Poczekaj na komunikat „Szkic zapisany” przed zamknięciem okna. Przesyłane zdjęcia trafią do szkicu po zakończeniu przesyłania. Szkic nie uruchamia publikacji.
+
+Po zalogowaniu wybierz Przywróć, Później lub Odrzuć. Przycisk Szkice otwiera listę ponownie. Konflikt wersji pozostawia kopię. Udane zadanie bez ostrzeżeń usuwa jedynie przesłaną wersję. Wyłączenie funkcji zachowuje dane. Przy ponownym włączeniu obowiązuje okres przechowania. Przy wykonywaniu kopii zapasowej uwzględnij też web-continuity.sqlite w katalogu danych przy zatrzymanym serwerze.

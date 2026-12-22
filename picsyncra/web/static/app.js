@@ -6735,6 +6735,7 @@ async function loadPhotosForEntry(entry, options = {}) {
 }
 
 function fillForm(entry, options = {}) {
+  globalThis.webDrafts?.reset();
   state.suppressAutoSearch = true;
   state.loadedEntryOriginal = { ...entry };
   state.slotFits.clear();
@@ -6838,6 +6839,7 @@ async function loadBootstrap(options = {}) {
   applyProductFieldLabels();
   renderEntrySelect();
   renderSlots(payload.slots || []);
+  globalThis.webDrafts?.start();
   renderListEditor();
   updateRuntimeMetrics();
   refreshRuntimeDetailViews();
@@ -7738,6 +7740,7 @@ function settingsSaveButton(form, buildPayload) {
       state.defaultSlotFit = Boolean(state.settings.auto_content_fit);
       state.ftpEnabled = state.settings.ftp?.enabled !== false;
       state.processing = state.settings.processing || state.processing || {};
+      globalThis.webDrafts?.start();
       state.security = state.settings.security || state.security || {};
       state.productFields = state.settings.product_fields || state.productFields || {};
       rerenderPanelTimestampViews();
@@ -12375,6 +12378,7 @@ async function submitProductForm() {
     );
     const changedPrefixes = pendingChangedSlotPrefixes();
     const data = new FormData(productForm);
+    await globalThis.webDrafts?.attach(data);
     for (const slot of state.slots || []) {
       data.delete(`slot_${slot.prefix}`);
     }
@@ -12449,6 +12453,7 @@ productForm.addEventListener("submit", (event) => {
 });
 
 function resetCurrentDraft({ clearOutput = true, status = "" } = {}) {
+  globalThis.webDrafts?.reset();
   state.photoLoadRequestId += 1;
   productForm.reset();
   productForm.elements.product_id.value = "";

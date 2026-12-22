@@ -9,12 +9,35 @@ import logging
 import secrets
 import sqlite3
 import threading
+import time
 import unicodedata
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+
+@contextmanager
+def continuity_db(root, *, draft_days=None):
+    """Keep WEB payloads independent of product database migrations and backups."""
+    db = sqlite3.connect(Path(root) / "web-continuity.sqlite", timeout=15)
+    db.row_factory = sqlite3.Row
+    try:
+        db.execute("PRAGMA foreign_keys=ON")
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("""CREATE TABLE IF NOT EXISTS drafts(
+                owner TEXT, id TEXT, revision TEXT UNIQUE, updated REAL, title TEXT,
+                data TEXT, size INTEGER, PRIMARY KEY(owner,id))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS draft_files(
+                revision TEXT REFERENCES drafts(revision) ON DELETE CASCADE,
+                ref TEXT, ext TEXT, content BLOB, PRIMARY KEY(revision,ref))""")
+            if draft_days:
+                db.execute("DELETE FROM drafts WHERE updated<?", (time.time() - draft_days * 86400,))
+            yield db
+    finally:
+        db.close()
 
 from .excel_utils import (
     COLOR1_HEADER,

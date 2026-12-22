@@ -133,6 +133,12 @@ function renderSettingsProcessing() {
         "Nowe i wczytane sloty startuja z wlaczonym FIT, ale pojedynczy slot nadal mozna przelaczyc."
       )
     ),
+    settingsFieldGroup("Wersje robocze",
+      checkField("drafts_enabled", "Zapisuj prywatne szkice", p.drafts_enabled),
+      inputField("draft_delay", "Opóźnienie (s)", p.draft_delay, {type:"number", min:1, max:120}),
+      inputField("draft_days", "Przechowywanie (dni)", p.draft_days, {type:"number", min:1, max:365}),
+      inputField("draft_mb", "Łączny limit (MiB)", p.draft_mb, {type:"number", min:1})
+    ),
     settingsFieldGroup("Przetwarzanie uploadu",
       selectField(
         "upload_processing_mode",
@@ -213,6 +219,10 @@ function renderSettingsProcessing() {
       convert_enabled: data.has("convert_enabled"),
       target_format: data.get("target_format"),
       upload_processing_mode: data.get("upload_processing_mode"),
+      drafts_enabled: data.has("drafts_enabled"),
+      draft_delay: data.get("draft_delay"),
+      draft_days: data.get("draft_days"),
+      draft_mb: data.get("draft_mb"),
     },
   }));
   settingsOutput.appendChild(form);

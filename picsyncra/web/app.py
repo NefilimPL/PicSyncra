@@ -231,6 +231,8 @@ except Exception:  # pragma: no cover
     ImageOps = None
 
 
+from . import drafts
+
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 BROWSER_EXTENSION_DIR = Path(__file__).resolve().parents[1] / "browser_extension"
 SESSION_COOKIE = "picsyncra_web_session"
@@ -3957,6 +3959,9 @@ async def _stage_process_form(request: Request) -> _ProcessFormSnapshot:
             if errors:
                 raise HTTPException(status_code=400, detail=" ".join(errors))
             snapshot = await _materialize_process_form(form, temp_dir)
+            snapshot.fields.pop("_draft_owner", None)
+            if snapshot.get("draft_revision") and _processing_settings().get("drafts_enabled"):
+                snapshot.fields["_draft_owner"] = drafts.owner(_current_user_payload(request))
     except Exception:
         _cleanup_process_job_directory(temp_dir)
         raise
@@ -4399,6 +4404,12 @@ def _run_process_job(
                 durable_job = dict(job)
             _cleanup_process_job_directory(staging_dir)
             _persist_process_job_snapshot(durable_job, force=True, forget=True)
+            if not warning_messages and form.get("_draft_owner"):
+                try:
+                    drafts.completed(settings.AC, form)
+                except Exception:
+                    import logging
+                    logging.exception("Nie udało się usunąć zapisanego szkicu")
             _emit_process_completed(durable_job, payload, warning_messages)
         except _ProcessJobCancelled:
             with _PROCESS_JOBS_LOCK:
@@ -5348,6 +5359,7 @@ def create_app() -> FastAPI:
     """Create the LAN web backend."""
 
     app = FastAPI(title="PicSyncra Web", version=get_app_version())
+    drafts.register(app, sys.modules[__name__])
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     runtime_status_service = RuntimeStatusService(
         health_provider=lambda: _health_payload(),
