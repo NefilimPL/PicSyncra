@@ -1316,7 +1316,10 @@ function renderSlot(prefix) {
     renderSlots();
     return;
   }
-  existing.replaceWith(createSlotNode(slot));
+  const focused = existing === globalThis.document?.activeElement;
+  const replacement = createSlotNode(slot);
+  existing.replaceWith(replacement);
+  if (focused) replacement.focus({preventScroll: true});
   updateSubmitButtonState();
 }
 
@@ -1337,12 +1340,15 @@ function renderSlotsExceptPendingUserEdits(prefixes = null) {
 
 function renderSlots(slots = state.slots) {
   globalThis.slotZoom?.configure();
+  const focusedPrefix = globalThis.document?.activeElement?.dataset?.slotPrefix;
   slotGrid.textContent = "";
   state.slots = slots;
   slotCount.textContent = `${slots.length} pol`;
 
   for (const slot of slots) {
-    slotGrid.appendChild(createSlotNode(slot));
+    const card = createSlotNode(slot);
+    slotGrid.appendChild(card);
+    if (focusedPrefix && slot.prefix === focusedPrefix) card.focus({preventScroll: true});
   }
   updateSubmitButtonState();
 }

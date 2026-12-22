@@ -20,6 +20,7 @@ def test_paste_only_into_focused_slot(panel):
     assert panel.evaluate("productForm.elements.name.value") == "Nazwa"
     assert panel.evaluate("state.files.size") == 0
     panel.locator('[data-slot-prefix="01"] .slot-preview').click()
+    panel.evaluate('renderSlots();renderSlot("01")')
     assert not panel.evaluate("pasteImages(2)")
     assert panel.evaluate("state.files.size") == 0
     assert not panel.evaluate("pasteImages(1)")
