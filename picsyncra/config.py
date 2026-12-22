@@ -362,6 +362,7 @@ def _merge_raw_config(raw_config, config_copy):
     config_copy[w] = raw_config.get(w, config_copy[w])
     config_copy[ft] = raw_config.get(ft, config_copy[ft])
     config_copy[u] = raw_config.get(u, config_copy[u])
+    config_copy["web_catalog"] = raw_config.get("web_catalog") is True
     config_copy[LOCAL_FILE_INDEX_KEY] = raw_config.get(
         LOCAL_FILE_INDEX_KEY, config_copy.get(LOCAL_FILE_INDEX_KEY, True)
     )
@@ -557,6 +558,7 @@ def load_config(interactive=I):
                 SQL_COLUMN_MAP_KEY: config_copy.get(SQL_COLUMN_MAP_KEY),
                 SQL_AVAILABLE_COLUMNS_KEY: config_copy.get(SQL_AVAILABLE_COLUMNS_KEY),
                 SQL_PROFILES_KEY: _saved_sql_profiles(config_copy, {}, {}),
+                "web_catalog": False,
                 LOCAL_FILE_INDEX_KEY: config_copy.get(LOCAL_FILE_INDEX_KEY, True),
                 AUTO_CONTENT_FIT_KEY: bool(
                     config_copy.get(AUTO_CONTENT_FIT_KEY, False)
@@ -617,6 +619,7 @@ def load_config(interactive=I):
         config_copy[w] = raw_config.get(w, config_copy[w])
         config_copy[ft] = raw_config.get(ft, config_copy[ft])
         config_copy[u] = raw_config.get(u, config_copy[u])
+        config_copy["web_catalog"] = raw_config.get("web_catalog") is True
         config_copy[LOCAL_FILE_INDEX_KEY] = raw_config.get(
             LOCAL_FILE_INDEX_KEY, config_copy.get(LOCAL_FILE_INDEX_KEY, True)
         )
@@ -866,6 +869,7 @@ def save_config(config, raw_config=None, preserve_secrets=None):
             config.get(SQL_AVAILABLE_COLUMNS_KEY, [])
         ),
         SQL_PROFILES_KEY: _saved_sql_profiles(config, raw_config, preserve_secrets),
+        "web_catalog": config.get("web_catalog") is True,
         LOCAL_FILE_INDEX_KEY: bool(config.get(LOCAL_FILE_INDEX_KEY, True)),
         AUTO_CONTENT_FIT_KEY: bool(config.get(AUTO_CONTENT_FIT_KEY, False)),
         PROCESSING_SETTINGS_KEY: _normalize_processing_settings(

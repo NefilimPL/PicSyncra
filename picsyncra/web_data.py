@@ -1083,6 +1083,13 @@ def field_suggestions(
     return _dedupe([*existing, *workbook], limit=bounded_limit)
 
 
+CATALOG_PERMISSIONS = ("read", "export", "download", "check", "sync", "edit", "delete")
+
+
+def catalog_grants(values):
+    return [key for key in CATALOG_PERMISSIONS if isinstance(values, list) and key in values]
+
+
 def _public_user(user: dict[str, object]) -> dict[str, object]:
     now = time.time()
     lock_until = _float_user_value(user.get("login_locked_until"))
@@ -1095,6 +1102,7 @@ def _public_user(user: dict[str, object]) -> dict[str, object]:
     return {
         "id": _text(user.get("id")),
         "username": _text(user.get("username")),
+        "catalog_permissions": catalog_grants(user.get("catalog_permissions")),
         "email": normalize_email_address(user.get("email")),
         "role": "admin" if _text(user.get("role")) == "admin" else "user",
         "enabled": bool(user.get("enabled", True)),
@@ -1182,6 +1190,7 @@ def _normalized_user_record(item: dict[str, object]) -> dict[str, object] | None
     return {
         "id": _normalized_user_id(item.get("id")),
         "username": username,
+        "catalog_permissions": catalog_grants(item.get("catalog_permissions")),
         "email": normalize_email_address(item.get("email")),
         "role": "admin" if role == "admin" else "user",
         "enabled": bool(item.get("enabled", True)),
@@ -1469,6 +1478,7 @@ def update_user(
     unlock: bool | None = None,
     revoke_sessions: bool | None = None,
     revoke_extension_token: bool | None = None,
+    catalog_permissions: list[str] | None = None,
     current_username: str = "",
 ) -> list[dict[str, object]]:
     """Update a web user account."""
@@ -1477,6 +1487,8 @@ def update_user(
     for user in users:
         if user["username"].lower() != _text(username).lower():
             continue
+        if catalog_permissions is not None:
+            user["catalog_permissions"] = catalog_grants(catalog_permissions)
         if enabled is not None:
             if _text(current_username).lower() == _text(username).lower() and not bool(enabled):
                 raise ValueError("Nie mozna wylaczyc konta, na ktorym jestes zalogowany.")
@@ -3270,6 +3282,8 @@ def update_settings(payload: dict[str, object]) -> dict[str, object]:
         config.initialize_config(interactive=False)
     cfg = config.CONFIG
 
+    if "web_catalog" in app_payload:
+        cfg["web_catalog"] = app_payload["web_catalog"] is True
     if LOCAL_FILE_INDEX_KEY in app_payload:
         cfg[LOCAL_FILE_INDEX_KEY] = bool(app_payload.get(LOCAL_FILE_INDEX_KEY))
     if AUTO_CONTENT_FIT_KEY in app_payload:
@@ -3512,6 +3526,7 @@ def settings_snapshot() -> dict[str, object]:
         "auth_enabled": True,
         "users": load_users(),
         "app_secret_set": bool(_text(common.APP_SECRET)),
+        "web_catalog": cfg.get("web_catalog") is True,
         "local_file_index": bool(cfg.get(LOCAL_FILE_INDEX_KEY, True)),
         "auto_content_fit": bool(cfg.get(AUTO_CONTENT_FIT_KEY, False)),
         SIMILAR_FILE_DETECTION_KEY: normalize_similar_file_settings(

@@ -7790,6 +7790,21 @@ def create_app() -> FastAPI:
             headers={"Cache-Control": "no-store"},
         )
 
+    from .. import web_data as catalog
+
+    def catalog_user(request: Request, permission="read"):
+        user = _current_user_payload(request)
+        grants = (list(catalog.CATALOG_PERMISSIONS) if user.get("role") == "admin"
+                  else catalog.catalog_grants(user.get("catalog_permissions")))
+        if (config.CONFIG.get("web_catalog") is not True or not user.get("enabled")
+                or "read" not in grants or permission not in grants):
+            raise HTTPException(403, "Brak dostępu do katalogu lub operacji.")
+        return user, grants
+
+    @app.get("/api/products/access")
+    def catalog_access(request: Request):
+        return {"permissions": catalog_user(request)[1]}
+
     @app.get("/api/users")
     def users_get(request: Request) -> Dict[str, Any]:
         user = _require_admin(request)
@@ -7821,6 +7836,7 @@ def create_app() -> FastAPI:
         try:
             users = update_user(
                 username,
+                catalog_permissions=payload.get("catalog_permissions"),
                 enabled=payload.get("enabled") if "enabled" in payload else None,
                 role=payload.get("role") if "role" in payload else None,
                 password=payload.get("password") if "password" in payload else None,
