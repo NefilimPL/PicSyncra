@@ -1595,6 +1595,97 @@ def find_entry_by_identity(*, product_id: str = "", ean: str = "") -> dict[str, 
     return None
 
 
+def catalog_entries():
+    store = _active_sqlite_store()
+    lists = store.load_lists() if store else prepare_excel_lists()
+    for record in lists.get(ENTRY_RECORDS_KEY, []):
+        yield entry_to_payload(_entry_from_record(record))
+
+
+def catalog_version(entry):
+    return hashlib.sha256(json.dumps(entry, sort_keys=True).encode()).hexdigest()
+
+
+def catalog_files(entry, index):
+    if index is None or not index.has_snapshot():
+        return None
+    fields = normalize_product_fields(config.CONFIG.get(PRODUCT_FIELDS_KEY),
+                                      legacy_color_labels=config.CONFIG.get(COLOR_FIELD_LABELS_KEY))
+    values = effective_product_values(entry, fields)
+    args = (values.get("name"), values.get("type_name"), values.get("model"),
+            [values.get(f"color{i}") for i in range(1, 4)], values.get("extra"))
+    names = index.get_product_files(*args) or []
+    if not names:
+        return {}
+    directory = Path(build_product_directory(settings.l, *args))
+    ean = _text(entry.get("ean")) or NO_EAN_PLACEHOLDER
+    files = {}
+    for name in sorted(names):
+        slot = parse_slot_filename(name)
+        if slot and slot.basename == name and slot.ean.casefold() == ean.casefold():
+            files[slot.normalized_label] = directory / name
+    return files
+
+
+def catalog_local_file(path):
+    resolved = path.resolve(strict=True)
+    if not resolved.is_relative_to(Path(settings.l).resolve(strict=True)) or not resolved.is_file():
+        raise FileNotFoundError
+    return resolved
+
+
+def catalog_slots():
+    return {normalize_slot_prefix(item["prefix"]) for item in config.CONFIG.get(SLOT_DEFS_KEY, [])
+            if item.get("prefix")}
+
+
+def catalog_page(*, q="", author="", date="", missing=False, errors=False, no_ean=False,
+                 page=1, size=25):
+    history = {}
+    for event in _load_history_records():
+        pid = event.get("product_id")
+        if pid and event.get("time", "") >= history.get(pid, {}).get("time", ""):
+            history[pid] = event
+    index = _get_file_index(start=True)
+    slots = catalog_slots()
+    matches = []
+    for entry in catalog_entries():
+        pid = entry["product_id"]
+        if not pid or (no_ean and entry.get("ean", "").upper() not in ("", NO_EAN_PLACEHOLDER)):
+            continue
+        if q and q.strip().casefold() not in " ".join(entry.values()).casefold():
+            continue
+        event = history.get(pid, {})
+        user, when = event.get("user", ""), event.get("time", "")
+        if author.casefold() not in user.casefold() or not when.startswith(date):
+            continue
+        details = event.get("details") or {}
+        failed = []
+        for key in ("ftp", "sql", "pimcore"):
+            status = details.get(key)
+            if details.get(key + "_error") or (isinstance(status, dict) and
+                    (status.get("error") or status.get("errors") or status.get("ok") is False)):
+                failed.append(key.upper())
+        if errors and not failed:
+            continue
+        if missing:
+            files = catalog_files(entry, index)
+            if files is None or not slots.difference(files):
+                continue
+        matches.append((entry, user, when, failed))
+    matches.sort(key=lambda row: (row[0]["name"].casefold(), row[0]["product_id"]))
+    items = []
+    for entry, user, when, failed in matches[(page - 1) * size:page * size]:
+        files = catalog_files(entry, index)
+        items.append(dict(entry, author=user, time=when, errors=failed, version=catalog_version(entry),
+                          missing=None if files is None else sorted(slots.difference(files)),
+                          thumbnail=any(p.suffix.lower() in IMAGE_PREVIEW_EXTENSIONS
+                                        for p in (files or {}).values())))
+    return {"items": items, "total": len(matches), "page": page, "size": size,
+            "indexed": index is not None and index.has_snapshot()}
+
+
+
 def save_web_entry(payload: dict[str, object]) -> dict[str, object]:
     """Create or update an Excel entry using the existing desktop helper."""
 

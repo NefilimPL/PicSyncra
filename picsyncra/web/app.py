@@ -7805,6 +7805,34 @@ def create_app() -> FastAPI:
     def catalog_access(request: Request):
         return {"permissions": catalog_user(request)[1]}
 
+    @app.get("/api/products")
+    def products(request: Request, q: str = "", author: str = "", date: str = "",
+                 missing: bool = False, errors: bool = False, no_ean: bool = False,
+                 page: int = 1, size: int = 25):
+        _, grants = catalog_user(request)
+        if not 1 <= size <= 100 or page < 1:
+            raise HTTPException(422, "Nieprawidłowa strona lub rozmiar strony.")
+        return dict(catalog.catalog_page(q=q, author=author, date=date, missing=missing,
+                                         errors=errors, no_ean=no_ean, page=page, size=size),
+                    permissions=grants)
+
+    @app.get("/api/products/thumbnail")
+    def product_thumbnail(request: Request, product_id: str):
+        catalog_user(request)
+        entry = catalog.find_entry_by_identity(product_id=product_id)
+        if entry:
+            files = catalog.catalog_files(entry, catalog._get_file_index()) or {}
+            for path in files.values():
+                if path.suffix.lower() in catalog.IMAGE_PREVIEW_EXTENSIONS:
+                    try:
+                        path = catalog.catalog_local_file(path)
+                        return Response(_thumbnail_bytes(str(path), width=112, height=96),
+                                        media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+                    except OSError:
+                        continue
+        raise HTTPException(404, "Brak miniatury.")
+
+
     @app.get("/api/users")
     def users_get(request: Request) -> Dict[str, Any]:
         user = _require_admin(request)

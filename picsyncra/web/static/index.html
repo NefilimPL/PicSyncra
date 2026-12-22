@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PicSyncra Web</title>
     <link rel="stylesheet" href="/static/app.css?v=20261204-ocr-layout">
+    <link rel="stylesheet" href="/static/catalog.css?v=20261222">
   </head>
   <body class="app-screen">
     <header class="topbar">
@@ -64,6 +65,7 @@
           <div id="activeUsersPopover" class="active-users-popover" hidden></div>
         </div>
         <button id="webImagesButton" type="button" class="nav-button">Zdjecia WWW</button>
+        <button id="catalogOpen" type="button" class="nav-button" hidden>Katalog</button>
         <button type="button" class="nav-button" data-modal="history">Historia</button>
         <button type="button" class="nav-button admin-only" data-modal="logs" hidden>Logi</button>
         <button type="button" class="nav-button" data-modal="lists">Listy</button>
@@ -803,8 +805,29 @@
     <script src="/static/installation-updates.js?v=20261005-module-updates1"></script>
     <script src="/static/module-updates-panel.js?v=20261012-module-authorization1"></script>
     <script src="/static/slot-ui.js?v=20261221-similar-enabled-slots"></script>
-    <script src="/static/settings-ui.js?v=20261204-slot-ocr"></script>
+    <script src="/static/settings-ui.js?v=20261222-catalog"></script>
     <script src="/static/ocr-tester-ui.js?v=20261204-slot-ocr"></script>
+    <dialog id="catalog" aria-labelledby="catalogTitle">
+      <header><h2 id="catalogTitle">Katalog produktów</h2>
+        <button type="button" class="ghost-button" id="catalogClose">Zamknij</button></header>
+      <form id="catalogFilters">
+        <input name="q" type="search" placeholder="Nazwa, EAN, typ, model, kolor…" aria-label="Szukaj produktu">
+        <input name="author" placeholder="Autor" aria-label="Autor">
+        <input name="date" type="date" aria-label="Data ostatniej operacji">
+        <label><input name="no_ean" type="checkbox"> Bez EAN</label>
+        <label><input name="missing" type="checkbox"> Braki w slotach</label>
+        <label><input name="errors" type="checkbox"> Błędy integracji</label>
+        <button class="secondary-button">Szukaj</button>
+      </form>
+      <div id="catalogStatus" role="status"></div>
+      <div id="catalogRows"></div>
+      <footer>
+        <button class="secondary-button" id="catalogPrev">Poprzednia</button>
+        <span id="catalogPage"></span>
+        <button class="secondary-button" id="catalogNext">Następna</button>
+      </footer>
+    </dialog>
+    <script src="/static/catalog.js?v=20261222"></script>
     <script src="/static/app.js?v=20261221-similar-ean"></script>
   </body>
 </html>
