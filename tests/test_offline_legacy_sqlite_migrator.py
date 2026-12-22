@@ -15,7 +15,7 @@ from picsyncra.offline_legacy_sqlite_migrator import (
     run_offline_legacy_migration,
 )
 from picsyncra.excel_utils import ENTRY_RECORDS_KEY
-from picsyncra.sqlite_store import SqliteStore
+from picsyncra.sqlite_store import SCHEMA_VERSION, SqliteStore
 
 
 def _create_sqlite_database(path: Path) -> Path:
@@ -234,7 +234,7 @@ def test_build_validated_copy_replaces_old_short_search_triggers(tmp_path: Path)
     staging, _report = build_validated_legacy_sqlite_copy(paths, lambda _event: None)
 
     with sqlite3.connect(staging) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 17
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         trigger_sql = [
             row[0]
             for row in connection.execute(
