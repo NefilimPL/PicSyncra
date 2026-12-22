@@ -44,7 +44,7 @@ from .sqlite_connection import (
 )
 from .sqlite_coordination import database_activity
 
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 _WAL_FALLBACK_LOGGER = logging.getLogger("picsyncra.sqlite.wal")
 _WAL_FALLBACK_LOGGER.setLevel(logging.WARNING)
 _WAL_FALLBACK_LOGGER.propagate = False
@@ -1415,6 +1415,10 @@ class SqliteStore:
                     updated_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS web_preferences (
+                    user_id TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS web_users (
                     username TEXT PRIMARY KEY,
                     payload_json TEXT NOT NULL,

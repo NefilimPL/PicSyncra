@@ -68,10 +68,27 @@
         <button type="button" class="nav-button admin-only" data-modal="logs" hidden>Logi</button>
         <button type="button" class="nav-button" data-modal="lists">Listy</button>
         <button type="button" class="nav-button admin-only" data-modal="settings" hidden>Ustawienia</button>
-        <button id="themeToggleButton" type="button" class="nav-button">Ciemny</button>
+        <button id="themeToggleButton" type="button" class="nav-button" disabled>Ciemny</button>
+        <button id="preferencesButton" type="button" class="nav-button" disabled>Moje ustawienia</button>
       </nav>
       <button id="logoutButton" type="button" class="ghost-button">Wyloguj</button>
     </header>
+
+    <dialog id="preferencesDialog" aria-labelledby="preferencesTitle">
+      <form id="preferencesForm">
+        <h2 id="preferencesTitle">Moje ustawienia</h2>
+        <label>Motyw
+          <select name="theme"><option value="light">Jasny</option><option value="dark">Ciemny</option></select>
+        </label>
+        <button type="button" id="legacyTheme" hidden>Użyj poprzedniego motywu przeglądarki</button>
+        <p id="preferencesScope"></p>
+        <div class="form-actions">
+          <button type="submit">Zapisz</button>
+          <button type="reset" class="secondary-button">Przywróć domyślne</button>
+          <button type="button" id="preferencesCancel" class="secondary-button">Anuluj</button>
+        </div>
+      </form>
+    </dialog>
 
     <main id="workspaceView" class="workspace app-view active">
       <section class="product-section" aria-labelledby="productTitle">
@@ -805,6 +822,7 @@
     <script src="/static/slot-ui.js?v=20261221-similar-enabled-slots"></script>
     <script src="/static/settings-ui.js?v=20261204-slot-ocr"></script>
     <script src="/static/ocr-tester-ui.js?v=20261204-slot-ocr"></script>
-    <script src="/static/app.js?v=20261221-similar-ean"></script>
+    <script src="/static/preferences.js?v=20261222-account"></script>
+    <script src="/static/app.js?v=20261222-account"></script>
   </body>
 </html>

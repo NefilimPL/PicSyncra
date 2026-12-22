@@ -117,7 +117,7 @@ const state = {
     },
   },
   settingsSecrets: null,
-  theme: localStorage.getItem("picsyncra-theme") || "light",
+  theme: "light",
   suppressAutoSearch: false,
   lastAutoSearchKey: "",
   photoLoadRequestId: 0,
@@ -741,7 +741,6 @@ function applyTheme() {
   if (themeToggleButton) {
     themeToggleButton.textContent = state.theme === "dark" ? "Jasny" : "Ciemny";
   }
-  localStorage.setItem("picsyncra-theme", state.theme);
 }
 
 function openModal(name) {
@@ -6821,6 +6820,7 @@ async function loadBootstrap(options = {}) {
   serverInfo.textContent = payload.processed_dir;
   logoutButton.hidden = !payload.auth_enabled;
   state.currentUser = payload.current_user || null;
+  personalPreferences.load(payload.auth_enabled).catch(showError);
   applyPimcoreRuntimeCapabilities(payload.pimcore);
   updateAdminUi();
   applyTimingDetailsVisibility();
@@ -12165,9 +12165,12 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-themeToggleButton?.addEventListener("click", () => {
-  state.theme = state.theme === "dark" ? "light" : "dark";
-  applyTheme();
+const personalPreferences = window.PicSyncra.setupPreferences({
+  requestJson, showError, themeToggleButton,
+  render(theme) {
+    state.theme = theme;
+    applyTheme();
+  },
 });
 
 githubStatusButton?.addEventListener("click", () => {
@@ -12612,6 +12615,7 @@ logoutButton.addEventListener("click", async () => {
     return;
   }
   state.navigationGuardBypass = true;
+  personalPreferences.clear();
   await fetch("/api/logout", {
     method: "POST",
     headers: {
